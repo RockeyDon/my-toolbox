@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { QuickCommand, Shell } from './types';
 import { pickShell } from './session';
+import { Select } from '../../components/Select';
 
-export function Modal({ title, onCancel, children }: { title: string; onCancel: () => void; children: ReactNode }) {
+export function Modal({ title, onCancel, children, className }: { title: string; onCancel: () => void; children: ReactNode; className?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -10,7 +11,7 @@ export function Modal({ title, onCancel, children }: { title: string; onCancel: 
     element?.showModal();
     return () => { element?.close(); previous?.focus(); };
   }, []);
-  return <dialog ref={dialog} className="qc-dialog" aria-label={title} onCancel={(event) => { event.preventDefault(); onCancel(); }}>
+  return <dialog ref={dialog} className={`qc-dialog ${className ?? ''}`} aria-label={title} onCancel={(event) => { event.preventDefault(); onCancel(); }}>
     <h2>{title}</h2>{children}
   </dialog>;
 }
@@ -60,8 +61,8 @@ export function ShellDialog({ shell, onSave, onCancel }: { shell?: Shell; onSave
       <label>显示名称（可选）<input autoFocus value={name} onChange={(event) => setName(event.target.value)} disabled={saving} /></label>
       <label>可执行文件<div className="qc-path"><input required value={path} onChange={(event) => setPath(event.target.value)} disabled={saving} />
         <button type="button" className="button" disabled={saving} onClick={() => void choose()}>选择文件…</button></div></label>
-      <label>Shell 兼容类型<select value={kind} onChange={(event) => setKind(event.target.value as 'posix' | 'fish')} disabled={saving}>
-        <option value="posix">POSIX（sh / zsh / bash / dash / ksh）</option><option value="fish">fish</option></select></label>
+      <div className="select-field"><span>Shell 兼容类型</span><Select label="Shell 兼容类型" value={kind} onChange={setKind} disabled={saving}
+        options={[{ value: 'posix', label: 'POSIX（sh / zsh / bash / dash / ksh）' }, { value: 'fish', label: 'fish' }]} /></div>
       <p className="qc-help">包装程序必须兼容所选类型的登录与命令参数；普通可执行文件不能作为 Shell。</p>
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className="qc-dialog-actions"><button className="button" type="button" disabled={saving} onClick={onCancel}>取消</button>

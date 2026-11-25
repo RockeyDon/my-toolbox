@@ -36,3 +36,7 @@ node_modules/
 *.swp
 *.swo
 *~
+
+# My Agent files
+specs/*
+concept-map.md

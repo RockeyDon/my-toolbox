@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod prompt_debug;
 mod quick_commands;
 use tauri::Manager;
 
@@ -9,6 +10,8 @@ fn main() {
         .setup(|app| {
             let path = app.path().app_data_dir()?.join("quick-commands.json");
             app.manage(quick_commands::QuickCommands::new(path));
+            let path = app.path().app_data_dir()?.join("prompt-debug.json");
+            app.manage(prompt_debug::PromptDebug::new(path));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -21,6 +24,10 @@ fn main() {
             quick_commands::qc_delete_queue,
             quick_commands::qc_interrupt,
             quick_commands::qc_close_tab,
+            prompt_debug::pd_load,
+            prompt_debug::pd_save,
+            prompt_debug::pd_run,
+            prompt_debug::pd_stop,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
