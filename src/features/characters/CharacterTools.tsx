@@ -1,7 +1,9 @@
-import { useReducer, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { CodeEditor } from '../../components/CodeEditor';
 import { initialJsonState, jsonReducer } from './json-state';
 import { displayText, escapeText } from './long-text';
+import type { TextStatistics } from '../../components/text-statistics';
+import type { FoldActions, FoldStatus } from '../../components/json-folding';
 
 type Tab = 'json' | 'text';
 
@@ -10,7 +12,9 @@ export function CharacterTools() {
   const [jsonState, dispatch] = useReducer(jsonReducer, initialJsonState);
   const [text, setText] = useState('');
   const [textError, setTextError] = useState<string | null>(null);
-  const activeText = tab === 'json' ? jsonState.text : text;
+  const [statistics, setStatistics] = useState<Record<Tab, TextStatistics>>({ json: { lines: 1, characters: 0 }, text: { lines: 1, characters: 0 } });
+  const folding = useRef<FoldActions | null>(null);
+  const [foldStatus, setFoldStatus] = useState<FoldStatus>('idle');
   const error = tab === 'json' ? jsonState.error?.message : textError;
   const valid = jsonState.parsed !== null;
 
@@ -36,15 +40,22 @@ export function CharacterTools() {
     <section className="tool-panel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
       {tab === 'json'
         ? <CodeEditor key="json" label="JSON 编辑器" value={jsonState.text} highlighted={jsonState.highlighted} error={jsonState.error}
+          onFoldAllReady={(actions) => { folding.current = actions; }}
+          onFoldStatusChange={setFoldStatus}
+          onStatisticsChange={(value) => setStatistics((previous) => ({ ...previous, json: value }))}
           contextEnabled={valid && jsonState.layout === 'pretty'}
           placeholder="输入 JSON、JSON5 或 Python 字典 / 列表" onChange={(value) => dispatch({ type: 'edit', text: value })} />
         : <CodeEditor key="text" label="文本编辑器" value={text} placeholder="输入文本或转义内容（不含外围双引号）"
+          onStatisticsChange={(value) => setStatistics((previous) => ({ ...previous, text: value }))}
           onChange={(value) => { setText(value); setTextError(null); }} />}
-      <div className="editor-status"><span>{activeText.split('\n').length} 行<span className="status-dot">·</span>{Array.from(activeText).length} 字符</span>
+      <div className="editor-status"><span>{statistics[tab].lines} 行<span className="status-dot">·</span>{statistics[tab].characters} 字符</span>
         {tab === 'json' && valid && <span className="parsed-status" role="status">已解析</span>}</div>
+      {tab === 'json' && foldStatus === 'working' && <div className="editor-status" role="status">正在准备收起</div>}
       <div className="actions">
         <div className="action-buttons">{tab === 'json' ? <>
-          <button className="button primary" onClick={() => dispatch({ type: 'format' })}>格式化</button>
+          <button className="button primary" onClick={() => { folding.current?.unfold(); dispatch({ type: 'format' }); }}>格式化</button>
+          <button className="button" disabled={!valid || jsonState.layout !== 'pretty' || foldStatus !== 'idle'}
+            onClick={() => folding.current?.fold()}>全部收起</button>
           <button className="button" disabled={!valid} onClick={() => dispatch({ type: 'compact' })}>压缩</button>
           <span className="button-divider" />
           <button className="button" disabled={!valid} onClick={() => dispatch({ type: 'unicode' })}>转Unicode</button>

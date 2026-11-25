@@ -40,7 +40,7 @@ class JsonContextPanel implements Panel {
   }
 
   update(update: ViewUpdate) {
-    if (update.docChanged || update.viewportChanged || update.geometryChanged || update.startState !== update.state) this.measure();
+    if (update.docChanged || update.viewportChanged || update.geometryChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) this.measure();
   }
 
   destroy() {

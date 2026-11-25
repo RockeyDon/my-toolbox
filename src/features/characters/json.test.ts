@@ -1,8 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import JSON5 from 'json5';
+import * as python from './python-literal';
 import { bestEffortLayout, formatJson, serializeJson } from './json';
 import { initialJsonState, jsonReducer } from './json-state';
 
 describe('JSON5 to standard JSON', () => {
+  it('uses native parsing without invoking compatibility parsers for standard JSON', () => {
+    const json5 = vi.spyOn(JSON5, 'parse');
+    const pythonParser = vi.spyOn(python, 'parsePythonLiteral');
+    try {
+      expect(formatJson('{"values":[true,null,1],"text":"中文😀"}', false).ok).toBe(true);
+      expect(json5).not.toHaveBeenCalled();
+      expect(pythonParser).not.toHaveBeenCalled();
+    } finally { json5.mockRestore(); pythonParser.mockRestore(); }
+  });
   it.each(['null', 'false', 'true', '42', '-1.5', '"hello"', '[]', '{}'])('supports root %s', (input) => {
     const result = formatJson(input, false);
     expect(result.ok).toBe(true);

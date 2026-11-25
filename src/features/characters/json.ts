@@ -8,10 +8,16 @@ export type FormatResult = { ok: true; value: JsonValue; text: string } | { ok: 
 
 function requireFiniteNumbers(value: JsonValue): void {
   if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('标准 JSON 不支持 NaN 或 Infinity，请改为有限数字。');
-  if (value && typeof value === 'object') Object.values(value).forEach(requireFiniteNumbers);
+  if (Array.isArray(value)) {
+    for (const item of value) requireFiniteNumbers(item);
+  } else if (value && typeof value === 'object') {
+    for (const key in value) if (Object.hasOwn(value, key)) requireFiniteNumbers(value[key]!);
+  }
 }
 
 function parseJsonInput(text: string): JsonValue {
+  try { return JSON.parse(text) as JsonValue; }
+  catch (error) { if (!(error instanceof SyntaxError)) throw error; }
   let python: ReturnType<typeof parsePythonLiteral> | undefined;
   try { python = parsePythonLiteral(text); }
   catch (error) {
