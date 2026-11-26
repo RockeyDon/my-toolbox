@@ -1,0 +1,47 @@
+.editor-shell { flex: 1; min-height: 80px; position: relative; background: var(--color-surface); }
+.editor-mount { position: absolute; inset: 0; }
+.editor-placeholder { position: absolute; top: 20px; left: 66px; right: 12px; color: var(--color-placeholder); font: 12px/1.8 -apple-system, sans-serif; pointer-events: none; }
+.cm-editor { height: 100%; font-size: 13px; background: transparent; }
+.cm-editor.cm-focused { outline: none; }
+.cm-editor .cm-scroller { overflow: auto; font-family: 'SFMono-Regular', Menlo, Consolas, monospace; line-height: 1.8; }
+.cm-editor .cm-content { padding: 16px 0; caret-color: var(--editor-caret); }
+.cm-editor .cm-line { padding: 0 18px 0 13px; }
+.cm-editor .cm-gutters { background: var(--color-surface-subtle); border-right: 1px solid var(--color-bg-muted); color: var(--editor-gutter-text); min-width: 51px; }
+.cm-editor .cm-lineNumbers .cm-gutterElement { padding: 0 10px 0 6px; }
+.cm-editor .cm-activeLineGutter { background: var(--editor-gutter-active-bg); color: var(--editor-gutter-active-text); }
+.cm-editor .cm-activeLine { background: var(--editor-active-line); }
+.cm-editor.cm-focused .cm-selectionBackground, .cm-editor .cm-selectionBackground { background: var(--editor-selection); }
+.has-error { box-shadow: inset 0 0 0 1px var(--color-danger-shadow); }
+.cm-editor .cm-panels-top { border-bottom: 0; }
+.cm-editor .cm-panels-bottom { border-top: 0; }
+.cm-editor .cm-panel.cm-search { display: flex; flex-direction: column; gap: 4px; padding: 6px 44px 6px 8px; border-top: 1px solid var(--color-border-light);
+  background: var(--color-surface-subtle); color: var(--color-text-muted); font: 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.cm-editor .cm-search-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cm-editor .cm-panel.cm-search input, .cm-editor .cm-panel.cm-search button { margin: 0; }
+.cm-editor .cm-search .cm-textfield { min-width: 130px; width: min(190px, 22vw); height: 30px; margin: 0; padding: 5px 8px; border: 1px solid var(--color-border-control);
+  border-radius: 6px; background: var(--color-surface); color: var(--color-text); font: inherit; }
+.cm-editor .cm-search .cm-textfield:focus { outline: 2px solid var(--color-focus); outline-offset: 1px; border-color: var(--color-border-focus); }
+.cm-editor .cm-search .cm-button { min-height: 30px; margin: 0; padding: 5px 9px; border: 1px solid var(--color-border-control); border-radius: 6px;
+  background: var(--color-surface); color: var(--color-text-muted); font: inherit; }
+.cm-editor .cm-search .cm-button:hover { background: var(--color-hover); border-color: var(--color-border-hover); }
+.cm-editor .cm-search .cm-button:focus-visible, .cm-editor .cm-search button[name=close]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.cm-editor .cm-search .cm-button { flex-shrink: 0; white-space: nowrap; }
+.cm-editor .cm-search .cm-search-option, .cm-editor .cm-search button[name=prev], .cm-editor .cm-search button[name=next] { width: 30px; padding: 0; }
+.cm-editor .cm-search .cm-search-option { font-family: 'SFMono-Regular', Menlo, Consolas, monospace; font-weight: 600; }
+.cm-editor .cm-search .cm-search-option[aria-pressed=true] { background: var(--color-primary-pressed); color: var(--color-primary-text-strong);
+  border-color: var(--color-border-focus); }
+.cm-editor .cm-search button[name=wholeWord] { text-decoration: underline; text-underline-offset: 3px; }
+.cm-editor .cm-search .cm-textfield[aria-invalid=true] { border-color: var(--color-danger-input); }
+.cm-editor .cm-search button[name=close] { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border: 1px solid var(--color-border-control);
+  border-radius: 6px; background: var(--color-surface); color: var(--color-text-muted); font-size: 18px; line-height: 1; }
+.cm-editor .cm-searchMatch { background: var(--editor-search-match); }
+.cm-editor .cm-searchMatch-selected { background: var(--editor-search-match-current); }
+.json-context { background: var(--editor-context-bg); border-bottom: 1px solid var(--color-border-tabs); }
+.json-context[hidden] { display: none; }
+.json-context-row { display: grid; grid-template-columns: var(--context-gutter) minmax(0, 1fr); width: 100%; border: 0; padding: 0; background: transparent;
+  color: inherit; text-align: left; font: 13px/var(--context-line-height) 'SFMono-Regular', Menlo, Consolas, monospace; }
+.json-context-row:hover, .json-context-row:focus-visible { background: var(--editor-context-hover); outline: none; }
+.json-context-row:focus-visible { box-shadow: inset 0 0 0 2px var(--color-focus); }
+.json-context-number { padding-right: var(--context-number-padding); color: var(--editor-context-number); text-align: right; border-right: 1px solid var(--color-divider); }
+.json-context-code { overflow: hidden; padding: 0 18px 0 13px; white-space: pre; }
+.json-context-text { display: block; transform: translateX(var(--context-scroll)); }

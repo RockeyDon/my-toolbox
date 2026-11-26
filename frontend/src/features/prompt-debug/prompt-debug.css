@@ -1,0 +1,61 @@
+.prompt-debug { gap: 12px; overflow-y: auto; }
+.pd-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-shrink: 0; }
+.pd-toolbar .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; }
+.pd-toolbar .button svg { flex-shrink: 0; }
+.pd-toolbar .pd-square { width: 32px; padding: 0; color: var(--color-text-muted); }
+.pd-box { --tone: var(--accent-neutral); --soft: var(--accent-neutral-soft); --head: var(--accent-neutral-head); --line: var(--accent-neutral-line);
+  flex-shrink: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); overflow: hidden; }
+.pd-system { --tone: var(--accent-purple); --soft: var(--accent-purple-soft); --head: var(--accent-purple-head); --line: var(--accent-purple-line); }
+.pd-user { --tone: var(--accent-blue); --soft: var(--accent-blue-soft); --head: var(--accent-blue-head); --line: var(--accent-blue-line); }
+.pd-assistant { --tone: var(--accent-green); --soft: var(--accent-green-soft); --head: var(--accent-green-head); --line: var(--accent-green-line); }
+.pd-box header { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: var(--head);
+  border-bottom: 1px solid var(--line); color: var(--tone); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.pd-box header > span { display: flex; align-items: center; gap: 10px; }
+.pd-box header em { font-style: normal; color: var(--color-required); }
+.pd-copy { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--tone); font-size: 11px; opacity: .75; }
+.pd-copy:hover:not(:disabled) { opacity: 1; }
+.pd-copy:disabled { opacity: .35; }
+.pd-box textarea, .pd-output { display: block; width: 100%; min-height: 72px; resize: vertical; border: 0; background: transparent;
+  padding: 10px 12px; color: var(--color-text); font: 13px/1.7 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.pd-box textarea { height: 120px; }
+.pd-box textarea:focus, .pd-output:focus { outline: none; }
+.pd-box:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 25%, transparent); }
+.pd-output { height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.pd-timing { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; line-height: 1; }
+.pd-metric { display: inline-flex; align-items: center; gap: 2px; }
+.pd-glyph { display: block; flex-shrink: 0; }
+.pd-arrow { opacity: .6; }
+.pd-stopped { margin-right: 3px; color: var(--color-warning); font-weight: 500; }
+.pd-live { width: 7px; height: 7px; border-radius: 50%; background: var(--tone); animation: pd-pulse 1s ease-in-out infinite; }
+@keyframes pd-pulse { 50% { opacity: .25; } }
+.pd-error { margin: 8px 0 0; color: var(--color-danger); white-space: pre-wrap; }
+.pd-dialog { width: 520px; }
+.pd-dialog h2 { margin-bottom: 16px; }
+.pd-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+.pd-fields .wide { grid-column: 1 / -1; }
+.pd-fields label, .pd-fields .select-field { margin-top: 0; min-width: 0; }
+.pd-fields input { width: 100%; font-size: 13px; color: var(--color-text); }
+.pd-fields input::placeholder { color: var(--color-text-disabled); }
+.pd-secret { position: relative; display: flex; }
+.pd-secret input { flex: 1; padding-right: 36px; }
+.pd-eye { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: flex; padding: 5px; border: 0; border-radius: 4px;
+  background: transparent; color: var(--color-icon); }
+.pd-eye:hover { color: var(--color-primary-text); background: var(--color-hover); }
+.pd-model-list { display: flex; flex-direction: column; gap: 6px; max-height: 330px; overflow: auto; }
+.pd-model-row { display: flex; align-items: center; gap: 2px; padding-right: 6px; border: 1px solid var(--color-border-light); border-radius: 7px;
+  background: var(--color-surface); }
+.pd-model-row:hover { border-color: var(--color-border-row-hover); }
+.pd-model-row.selected { border-color: var(--color-border-selected); background: var(--color-selected); }
+.dialog .pd-model-choice { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 11px; margin: 0; padding: 10px 12px; cursor: pointer; }
+.pd-model-choice > span { min-width: 0; }
+.pd-model-choice strong { display: block; font-size: 13px; font-weight: 550; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-model-choice small { display: block; margin-top: 2px; font-size: 11px; color: var(--color-text-hint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog input.pd-radio { appearance: none; flex-shrink: 0; width: 16px; height: 16px; margin: 0; padding: 0; border: 1.5px solid var(--color-border-radio); border-radius: 50%;
+  background: var(--color-surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.dialog input.pd-radio:checked { border-color: var(--color-primary); box-shadow: inset 0 0 0 3.5px var(--color-surface), inset 0 0 0 8px var(--color-primary); }
+.dialog input.pd-radio:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pd-icon-button { display: flex; padding: 6px; border: 0; border-radius: 5px; background: transparent; color: var(--color-icon); }
+.pd-icon-button:hover:not(:disabled) { background: var(--color-hover); color: var(--color-primary-text); }
+.pd-icon-button.danger:hover:not(:disabled) { background: var(--color-danger-soft); color: var(--color-danger); }
+.pd-dialog .dialog-actions { align-items: center; }
+.pd-add { display: inline-flex; align-items: center; gap: 5px; margin-right: auto; }

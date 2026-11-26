@@ -1,0 +1,105 @@
+:root {
+  --color-text: #28334a;
+  --color-text-secondary: #35435b;
+  --color-text-muted: #586780;
+  --color-text-subtle: #727d91;
+  --color-text-hint: #7c879a;
+  --color-text-disabled: #a9b2c1;
+  --color-text-separator: #a0a9b8;
+  --color-placeholder: #a6afbf;
+  --color-icon: #8490a2;
+  --color-icon-disabled: #c4cbd5;
+
+  --color-bg: #f7f8fa;
+  --color-bg-muted: #f0f2f6;
+  --color-surface: #fff;
+  --color-surface-subtle: #fcfcfd;
+  --color-backdrop: #28334a38;
+  --color-shadow-popover: #28334a1f;
+  --color-shadow-dialog: #28334a26;
+
+  --color-border: #dfe4ed;
+  --color-border-control: #dce2ec;
+  --color-border-sidebar: #e4e7ed;
+  --color-border-tabs: #e2e6ee;
+  --color-border-light: #e4e8ef;
+  --color-border-disabled: #e8ecf2;
+  --color-border-dashed: #ccd4e2;
+  --color-border-radio: #c4cdda;
+  --color-divider: #e9edf3;
+
+  --color-primary: #4d7dce;
+  --color-primary-hover: #3c6bbe;
+  --color-on-primary: #fff;
+  --color-primary-text: #3b69bc;
+  --color-primary-text-strong: #3568b9;
+  --color-primary-soft: #e1e9f8;
+  --color-primary-pressed: #e5eeff;
+  --color-hover: #f0f5ff;
+  --color-hover-subtle: #f7f9fd;
+  --color-selected: #f5f8fe;
+  --color-focus: #a4c6ff;
+  --color-border-hover: #b1c7eb;
+  --color-border-focus: #8eafe3;
+  --color-border-selected: #9db8e6;
+  --color-border-row-hover: #c9d6ee;
+  --color-tab-active: #3d6fc5;
+  --color-tab-indicator: #4c7fd5;
+
+  --color-danger: #b14c49;
+  --color-danger-soft: #fff1f0;
+  --color-danger-bg: #fff6f5;
+  --color-danger-border: #efd8d5;
+  --color-danger-input: #ce6666;
+  --color-danger-shadow: #e3a7a730;
+  --color-required: #dc2626;
+  --color-success: #3c876b;
+  --color-warning: #b45309;
+  --color-warning-text: #85620e;
+  --color-warning-bg: #fff8e7;
+
+  --editor-caret: #4479d0;
+  --editor-gutter-text: #b5bdcb;
+  --editor-gutter-active-bg: #f1f4f9;
+  --editor-gutter-active-text: #7d91b3;
+  --editor-active-line: #f5f8fd80;
+  --editor-selection: #dce8fc;
+  --editor-search-match: #ffe7a3;
+  --editor-search-match-current: #ffbf66;
+  --editor-context-bg: #f8f9fc;
+  --editor-context-hover: #eaf0fb;
+  --editor-context-number: #8b96aa;
+
+  --syntax-property: #414c72;
+  --syntax-string: #258064;
+  --syntax-number: #ba6526;
+  --syntax-bool: #7853b8;
+  --syntax-null: #a15276;
+  --syntax-punctuation: #6d7891;
+
+  --ansi-black: #28334a;
+  --ansi-red: #ac3633;
+  --ansi-green: #28734c;
+  --ansi-yellow: #85620e;
+  --ansi-blue: #345fba;
+  --ansi-magenta: #8b439b;
+  --ansi-cyan: #167181;
+  --ansi-white: #586780;
+
+  --accent-neutral: #6b7280;
+  --accent-neutral-soft: #f9fafb;
+  --accent-neutral-head: #f3f4f6;
+  --accent-neutral-line: #e5e7eb;
+  --accent-purple: #7c3aed;
+  --accent-purple-soft: #faf7ff;
+  --accent-purple-head: #efe7fe;
+  --accent-purple-line: #dccbfb;
+  --accent-blue: #2563eb;
+  --accent-blue-soft: #f6f9ff;
+  --accent-blue-head: #e1ebfd;
+  --accent-blue-line: #bfd3f9;
+  --accent-green: #15803d;
+  --accent-green-soft: #f3fdf6;
+  --accent-green-head: #dcf7e5;
+  --accent-green-line: #b4ebc6;
+}

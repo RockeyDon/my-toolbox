@@ -45,7 +45,7 @@ make test-e2e
 make build
 ```
 
-日常构建只生成 `src-tauri/target/release/bundle/macos/工具箱.app`，可直接打开，不创建或挂载 DMG。
+日常构建生成 `artifacts/工具箱.app`，可直接打开，不创建或挂载 DMG。
 
 需要拖拽安装包时单独运行：
 
@@ -53,19 +53,22 @@ make build
 make package
 ```
 
-产物为 `src-tauri/target/release/bundle/dmg/工具箱_0.1.0_aarch64.dmg`。Tauri 制作 DMG 时可能短暂打开 Finder 窗口来设置安装布局，这是打包步骤。
+产物为 `artifacts/工具箱_0.1.0_aarch64.dmg`。Tauri 制作 DMG 时可能短暂打开 Finder 窗口来设置安装布局，这是打包步骤。
 静态检查、单元测试和界面测试均不制作安装包、不安装应用，也不会弹出安装窗口；手工验证安装流程不纳入常规回归测试。
 
 打开 DMG，将“工具箱”拖入“应用程序”，或直接打开 `.app`。使用不依赖开发者证书的本机临时签名（ad hoc），未配置公证，仅用于本机，不发布 App Store。
 
-图标源文件为 `artwork/toolbox.svg`。修改后运行 `pnpm icons` 重新生成 PNG、ICNS；生成资产已随工程提供，常规构建无需重新生成。
+图标源文件为 `desktop/icons/toolbox.svg`。修改后运行 `pnpm icons` 重新生成 PNG、ICNS；生成资产已随工程提供，常规构建无需重新生成。
 
 ## 代码结构
 
-- `src/features/characters/`：字符工具页面、JSON 状态机和独立转换函数。
-- `src/features/quick-commands/`：快捷命令界面、输出与 ANSI 处理及内存会话状态。
-- `src-tauri/src/quick_commands/`：快捷命令配置、Shell 发现和标签隔离的进程队列管理。
-- `src/components/`：CodeMirror 编辑器适配组件。
-- `src-tauri/`：桌面窗口、安全策略、图标和打包配置。
+- `frontend/`：前端。`src/` 为源码，`index.html` 为页面入口，`dist/` 为构建产物。
+- `frontend/src/features/<模块>/`：各工具模块，例如 `character-tools/`、`quick-commands/`、`prompt-debug/`。
+- `frontend/src/components/`：共享组件，包括 CodeMirror 编辑器、弹窗和下拉选择。
+- `frontend/src/styles/`：`theme.css` 存放颜色变量，`base.css` 存放外壳和共享样式。
+- `desktop/`：桌面端（Tauri/Rust）。`src/<模块>/` 为各模块命令，`icons/` 为应用图标及其源文件，`target/` 为编译缓存。
+- `tests/unit/frontend/`、`tests/unit/desktop/`：前端和桌面端单元测试。
+- `tests/e2e/<模块>/`：界面测试；`tests/output/` 为测试输出。
+- `artifacts/`：`make build` 产出的 `.app` 和 `make package` 产出的 `.dmg`。
 
 新增工具时增加对应功能目录与左侧菜单入口。字符工具仍不接入后端或持久化；快捷命令单独使用 Tauri 命令读写自己的本地 JSON 配置。

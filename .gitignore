@@ -7,15 +7,14 @@ node_modules/
 *.tsbuildinfo
 
 # Build output and generated Tauri schemas
-/dist/
-/src-tauri/target/
-/src-tauri/gen/schemas/
-
-# Intermediate raster image; keep the SVG source and bundled app icons
-/artwork/toolbox.png
+/frontend/dist/
+/desktop/target/
+/desktop/gen/schemas/
+/artifacts/
 
 # Test output and local Playwright data
 /coverage/
+/tests/output/
 /test-results/
 /playwright-report/
 /blob-report/
