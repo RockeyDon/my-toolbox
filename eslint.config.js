@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default tseslint.config(
-  { ignores: ['frontend/dist/**', 'desktop/target/**', 'desktop/gen/**', 'tests/output/**'] },
+  { ignores: ['frontend/dist/**', 'desktop/target/**', 'desktop/gen/**', 'tests/output/**', '预研内容/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } }, rules: { 'max-len': ['error', { code: 180, ignoreUrls: true }] } },

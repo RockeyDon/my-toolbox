@@ -1,3 +1,4 @@
+import { SettingsButton } from '../../components/SettingsButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadConfig, runPrompt, saveConfig, stopPrompt, type Config, type RunEvent } from './api';
 import { ModelDialog } from './ModelDialog';
@@ -71,8 +72,8 @@ export function PromptDebug() {
 
   return <main className="workspace prompt-debug">
     <div className="pd-toolbar">
-      <button className="button pd-square" type="button" disabled={running} aria-label="配置模型"
-        title={selected ? `配置模型（当前：${selected.name}）` : '配置模型'} onClick={() => setDialog(true)}><Gear /></button>
+      <SettingsButton disabled={running} label="配置模型"
+        title={selected ? `配置模型（当前：${selected.name}）` : '配置模型'} onClick={() => setDialog(true)} />
       {running ? <button className="button primary" type="button" onClick={stop}><span aria-hidden="true">■</span> 停止</button>
         : <button className="button primary" type="button" disabled={!selected || !user.trim()} onClick={() => void run()}
           title={!selected ? '请先配置模型' : !user.trim() ? 'USER 不可为空' : undefined}><span aria-hidden="true">▶</span> 运行</button>}
@@ -112,15 +113,6 @@ function CopyButton({ text }: { text: string }) {
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
       <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h8" /></svg>{copied ? '已复制' : 'Copy'}
   </button>;
-}
-const gearPath = Array.from({ length: 8 }, (_, index) => {
-  const angle = (index * Math.PI) / 4;
-  const point = (offset: number, radius: number) => `${(12 + radius * Math.cos(angle + offset)).toFixed(2)} ${(12 + radius * Math.sin(angle + offset)).toFixed(2)}`;
-  return `${index ? 'L' : 'M'}${point(-0.2, 10)} L${point(0.2, 10)} L${point(0.36, 7.4)} L${point(Math.PI / 4 - 0.36, 7.4)}`;
-}).join(' ') + ' Z';
-function Gear() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-    <path d={gearPath} /><circle cx="12" cy="12" r="3" /></svg>;
 }
 function Bolt() {
   return <svg className="pd-glyph" width="9" height="11" viewBox="4 2 15 20" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>;

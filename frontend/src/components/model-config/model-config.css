@@ -1,0 +1,2 @@
+.model-secret { display: flex; gap: 6px; }
+.model-secret input { flex: 1; min-width: 0; }

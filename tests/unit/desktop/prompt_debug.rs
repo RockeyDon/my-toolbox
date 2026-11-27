@@ -1,11 +1,15 @@
+#![allow(dead_code)]
 #[path = "../../../desktop/src/prompt_debug/config.rs"]
 mod config;
+#[path = "../../../desktop/src/model_client/mod.rs"]
+mod model_client;
 #[path = "../../../desktop/src/prompt_debug/stream.rs"]
 mod stream;
 
 use config::{Config, ConfigStore, Mode, ModelConfig};
+use model_client::protocol::{parse_event, SseEvent, SseParser, Step};
 use std::os::unix::fs::PermissionsExt;
-use stream::{build_request, parse_event, SseEvent, SseParser, Step};
+use stream::build_request;
 
 fn model(id: &str, name: &str, mode: Mode, selected: bool) -> ModelConfig {
     ModelConfig {
@@ -210,4 +214,96 @@ fn find_returns_model_by_id() {
     ]);
     assert_eq!(value.find("b").map(|item| item.name.as_str()), Some("B"));
     assert!(value.find("missing").is_none());
+}
+
+#[test]
+fn rejects_malformed_and_truncated_protocol_output() {
+    assert!(parse_event(Mode::ChatCompletions, &event("{bad")).is_err());
+    assert!(parse_event(
+        Mode::ChatCompletions,
+        &event(r#"{"choices":[{"finish_reason":"length"}]}"#)
+    )
+    .is_err());
+    assert!(parse_event(Mode::Responses, &event(r#"{"type":"response.incomplete"}"#)).is_err());
+    assert!(parse_event(
+        Mode::Messages,
+        &event(r#"{"type":"message_delta","delta":{"stop_reason":"max_tokens"}}"#)
+    )
+    .is_err());
+}
+
+async fn complete_response(mode: Mode, status: &str, body: &str) -> Result<String, String> {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let response = format!("HTTP/1.1 {status}\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+    let server = std::thread::spawn(move || {
+        let (mut connection, _) = listener.accept().unwrap();
+        connection
+            .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
+        let mut request = Vec::new();
+        let mut buffer = [0; 4096];
+        loop {
+            let size = connection.read(&mut buffer).unwrap();
+            request.extend_from_slice(&buffer[..size]);
+            if let Some(end) = request.windows(4).position(|part| part == b"\r\n\r\n") {
+                let headers = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+                let length: usize = headers
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length: "))
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                if request.len() >= end + 4 + length {
+                    break;
+                }
+            }
+            assert_ne!(size, 0);
+        }
+        connection.write_all(response.as_bytes()).unwrap();
+    });
+    let mut profile = model("a", "A", mode, true).profile();
+    profile.base_url = format!("http://{address}/v1");
+    let result = model_client::complete(&reqwest::Client::new(), &profile, "system", "input").await;
+    server.join().unwrap();
+    result
+}
+
+#[tokio::test]
+async fn collects_all_three_streaming_protocols() {
+    let samples = [
+        (Mode::ChatCompletions, "data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"好\"}}]}\n\ndata: [DONE]\n\n"),
+        (Mode::Responses, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"你好\"}\n\ndata: {\"type\":\"response.completed\"}\n\n"),
+        (Mode::Messages, "data: {\"type\":\"content_block_delta\",\"delta\":{\"text\":\"你好\"}}\n\ndata: {\"type\":\"message_stop\"}\n\n"),
+    ];
+    for (mode, body) in samples {
+        assert_eq!(
+            complete_response(mode, "200 OK", body).await.unwrap(),
+            "你好"
+        );
+    }
+}
+
+#[tokio::test]
+async fn reports_http_errors_empty_output_and_interrupted_streams() {
+    let http = complete_response(
+        Mode::ChatCompletions,
+        "401 Unauthorized",
+        "invalid sk-secret",
+    )
+    .await
+    .unwrap_err();
+    assert!(http.contains("401") && !http.contains("sk-secret"));
+    assert!(
+        complete_response(Mode::ChatCompletions, "200 OK", "data: [DONE]\n\n")
+            .await
+            .unwrap_err()
+            .contains("空文本")
+    );
+    let partial = "data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n";
+    assert!(complete_response(Mode::ChatCompletions, "200 OK", partial)
+        .await
+        .unwrap_err()
+        .contains("提前结束"));
 }

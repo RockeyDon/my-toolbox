@@ -2,7 +2,6 @@
 .pd-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-shrink: 0; }
 .pd-toolbar .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; }
 .pd-toolbar .button svg { flex-shrink: 0; }
-.pd-toolbar .pd-square { width: 32px; padding: 0; color: var(--color-text-muted); }
 .pd-box { --tone: var(--accent-neutral); --soft: var(--accent-neutral-soft); --head: var(--accent-neutral-head); --line: var(--accent-neutral-line);
   flex-shrink: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); overflow: hidden; }
 .pd-system { --tone: var(--accent-purple); --soft: var(--accent-purple-soft); --head: var(--accent-purple-head); --line: var(--accent-purple-line); }

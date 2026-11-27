@@ -12,6 +12,6 @@ export function App() {
           onClick={() => open(id)}><span className="nav-icon" aria-hidden="true"><Icon /></span>{name}</button>)}
       </nav>
     </aside>
-    {modules.map(({ id, Component }) => visited.has(id) && <div key={id} className="module-view" hidden={active !== id}><Component /></div>)}
+    {modules.map(({ id, Component }) => visited.has(id) && <div key={id} className="module-view" hidden={active !== id}><Component active={active === id} /></div>)}
   </div>;
 }

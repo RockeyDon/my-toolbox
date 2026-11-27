@@ -1,0 +1,2 @@
+.button.settings-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; flex-shrink: 0; }
+.settings-button svg { flex-shrink: 0; }

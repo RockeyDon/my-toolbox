@@ -6,13 +6,8 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum Mode {
-    ChatCompletions,
-    Responses,
-    Messages,
-}
+pub use crate::model_client::config::Mode;
+use crate::model_client::config::ModelProfile;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -24,6 +19,17 @@ pub struct ModelConfig {
     pub model: String,
     pub mode: Mode,
     pub selected: bool,
+}
+
+impl ModelConfig {
+    pub fn profile(&self) -> ModelProfile {
+        ModelProfile {
+            base_url: self.base_url.clone(),
+            api_key: self.api_key.clone(),
+            model: self.model.clone(),
+            mode: self.mode,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -80,6 +86,7 @@ impl Config {
             if !names.insert(model.name.trim()) {
                 return Err(format!("模型名称重复：{}", model.name.trim()));
             }
+            model.profile().validate()?;
             let url = model.base_url.trim();
             if !(url.starts_with("http://") || url.starts_with("https://")) {
                 return Err("BASE_URL 必须以 http:// 或 https:// 开头".into());

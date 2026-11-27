@@ -1,14 +1,9 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 
-export type Mode = 'chatCompletions' | 'responses' | 'messages';
-export const modes: { value: Mode; label: string }[] = [
-  { value: 'chatCompletions', label: 'ChatCompletions' },
-  { value: 'responses', label: 'Responses' },
-  { value: 'messages', label: 'Messages' },
-];
-export interface ModelConfig {
-  id: string; name: string; baseUrl: string; apiKey: string; model: string; mode: Mode; selected: boolean;
-}
+import type { ModelProfile } from '../../components/model-config/types';
+export { modes } from '../../components/model-config/types';
+export type { Mode } from '../../components/model-config/types';
+export interface ModelConfig extends ModelProfile { id: string; name: string; selected: boolean }
 export interface Config { version: number; models: ModelConfig[] }
 export type RunEvent =
   | { type: 'delta'; text: string }
