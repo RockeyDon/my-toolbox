@@ -1,44 +1,51 @@
-import { useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { InlineEdit } from './InlineEdit';
+import { useMenuDismiss } from './useMenuDismiss';
 import { Composer } from './Composer';
 import { TaskLine } from './TaskLine';
 import { age, shortDate } from './dates';
 import { compress, fade, stopLine, summary, waiting } from './selectors';
 import type { Mutate, Task } from './types';
 
-export function TaskCard({ task, tasks, now, expanded, onToggle, current, mutate, onWrite, onComplete, onWait, onPerson, onDrag, locateLine }: {
+export function TaskCard({ task, tasks, now, expanded, onToggle, current, mutate, onWrite, onComplete, onWait, onPerson, onDrag, locateLine, dragging, drop }: {
   task: Task; tasks: Task[]; now: Date; expanded: boolean; onToggle: () => void; current: boolean; mutate: Mutate;
   onWrite: (taskId: string, text: string) => Promise<boolean>; onComplete: () => void; onWait: () => void; onPerson: (name: string) => void;
-  onDrag: (event: PointerEvent<HTMLButtonElement>) => void; locateLine?: string | null;
+  onDrag: (event: PointerEvent<HTMLButtonElement>) => void; locateLine?: string | null; dragging?: boolean; drop?: 'before' | 'after';
 }) {
   const [all, setAll] = useState(false); const [folds, setFolds] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState(false); const [menu, setMenu] = useState(false); const [selected, setSelected] = useState('');
+  const menuRoot = useMenuDismiss(menu, () => setMenu(false)); const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (clickTimer.current) clearTimeout(clickTimer.current); }, []);
   const todo = task.lines.filter((line) => line.kind === 'todo'); const checked = todo.filter((line) => line.checkedAt).length;
   const asks = task.lines.filter((line) => line.kind === 'ask' && !line.answeredAt).length;
   const readonly = task.status === 'done'; const stop = stopLine(task);
   const lineView = (line: Task['lines'][number]) => <TaskLine key={line.id} line={line} task={task} tasks={tasks} mutate={mutate} stopped={stop === line.id}
     selected={selected === line.id} onSelect={() => setSelected(line.id)} onWait={onWait} />;
-  return <article id={`tl-task-${task.id}`} className={`tl-card ${current ? 'tl-current' : ''} ${fade(task, now)}`} data-task-id={task.id}>
+  return <article ref={menuRoot} id={`tl-task-${task.id}`}
+    className={`tl-card ${current ? 'tl-current' : ''} ${fade(task, now)} ${dragging ? 'tl-dragging' : ''} ${drop ? `tl-drop-${drop}` : ''}`} data-task-id={task.id}>
     {current && <span className="tl-now-label">刚才在做</span>}
     <header className="tl-card-header" onContextMenu={(event) => { event.preventDefault(); setMenu(true); }}>
       {!readonly && <button className="tl-handle" onPointerDown={onDrag} title="拖动排序" aria-label={`拖动排序 ${task.title}`}>⠿</button>}
-      <button className="tl-task-title" aria-expanded={expanded} onClick={onToggle}>{task.title}</button>
+      <div className="tl-title-slot">{editing && !readonly ? <InlineEdit initial={task.title} label="编辑任务标题"
+        onSave={async (title) => !!await mutate({ type: 'rename', taskId: task.id, title })} onClose={() => setEditing(false)} />
+        : <button className="tl-task-title" aria-expanded={expanded} title={readonly ? undefined : '双击编辑标题 · F2 编辑'}
+          onClick={(event) => { if (event.detail === 0) { onToggle(); return; }
+            if (clickTimer.current) clearTimeout(clickTimer.current); clickTimer.current = setTimeout(onToggle, 250); }}
+          onDoubleClick={() => { if (clickTimer.current) clearTimeout(clickTimer.current); if (!readonly) setEditing(true); }}
+          onKeyDown={(event) => { if (event.key === 'F2' && !readonly) { event.preventDefault(); setEditing(true); } }}>{task.title}</button>}</div>
       <div className="tl-stats">{todo.length > 0 && <span>待办 {checked}/{todo.length}</span>}{asks > 0 && <span className="tl-question-stat">疑问 {asks}</span>}</div>
       <span className="tl-age">{readonly ? '已完成' : age(task.touchedAt, now)}</span>
       <button className="tl-icon-button" aria-label={`任务菜单 ${task.title}`} aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
       <button className="tl-icon-button" aria-label={`${expanded ? '收起' : '展开'} ${task.title}`} onClick={onToggle}>{expanded ? '⌄' : '›'}</button>
     </header>
     {menu && <div className="tl-task-actions">
-      {!readonly && <><button className="tl-text-button" onClick={() => { setEditing(true); setMenu(false); }}>编辑标题</button>
+      {!readonly && <>
         <button className="tl-text-button" onClick={() => { onWait(); setMenu(false); }}>编辑在等谁</button>
         <button className="tl-text-button" onClick={() => { onComplete(); setMenu(false); }}>完成任务</button>
       </>}
       {readonly && <button className="tl-text-button" onClick={() => void mutate({ type: 'restore', taskId: task.id })}>恢复任务</button>}
       <button className="tl-text-button tl-danger" onClick={() => void mutate({ type: 'delete', taskId: task.id })}>删除任务</button>
-      <button className="tl-text-button" onClick={() => setMenu(false)}>收起菜单</button>
     </div>}
-    {editing && !readonly && <Composer initial={task.title} placeholder="任务标题" onCancel={() => setEditing(false)} onSubmit={async (title) => {
-      const ok = !!await mutate({ type: 'rename', taskId: task.id, title }); if (ok) setEditing(false); return ok;
-    }} />}
     {!expanded && <button className="tl-summary" onClick={onToggle}>{summary(task, now)}</button>}
     {expanded && <div className="tl-card-body">
       {readonly && <p className="tl-readonly">归档于 {shortDate(task.doneAt!)} · 内容只读</p>}

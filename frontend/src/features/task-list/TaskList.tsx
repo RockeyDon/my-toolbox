@@ -8,7 +8,8 @@ import { QuickCapture } from './QuickCapture';
 import { SearchPalette } from './SearchPalette';
 import { Timeline } from './Timeline';
 import { ModelSettings } from './ModelSettings';
-import { partition, recentTask, waiting } from './selectors';
+import { useTaskDrag } from './useTaskDrag';
+import { partition, recentTask, summary, waiting } from './selectors';
 import * as api from './api';
 import type { Action, Mutation, Task } from './types';
 import './task-list.css';
@@ -24,7 +25,7 @@ export function TaskList({ active = true }: { active?: boolean }) {
   const [notice, setNotice] = useState<Notice | null>(null); const [offset, setOffset] = useState(0);
   const [location, setLocation] = useState<{ taskId: string; lineId: string | null; key: number } | null>(null);
   const [archive, setArchive] = useState<string | null>(null);
-  const root = useRef<HTMLElement>(null); const list = useRef<HTMLDivElement>(null); const dragged = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+  const root = useRef<HTMLElement>(null); const list = useRef<HTMLDivElement>(null);
   const drawerDrag = useRef<{ y: number; moved: boolean } | null>(null);
   const searchScroll = useRef(0); const searchLocated = useRef(false);
   const fetchVersion = useRef(0); const queue = useRef<Promise<unknown>>(Promise.resolve()); const mounted = useRef(true);
@@ -103,32 +104,31 @@ export function TaskList({ active = true }: { active?: boolean }) {
     };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
   }, [active, settings, searchOpen, editingWaiting, complete, view, current, openSearch, requestComplete]);
-  const drop = (target: string) => {
-    const drag = dragged.current; dragged.current = null; if (!drag?.moved || drag.id === target) return;
-    const source = drag.id; if (!groups.active.some((task) => task.id === target)) return;
-    const ids = groups.active.map((t) => t.id).filter((id) => id !== source); ids.splice(ids.indexOf(target), 0, source);
-    void mutate({ type: 'reorder', ids, draggedId: source });
-  };
+  const { drag, slot, start: startDrag } = useTaskDrag(active && view === 'list', list, (source, target) => {
+    const ids = groups.active.map((task) => task.id).filter((id) => id !== source);
+    const index = ids.indexOf(target.id); if (index < 0) return;
+    ids.splice(index + (target.after ? 1 : 0), 0, source);
+    if (ids.every((id, position) => id === groups.active[position]?.id)) return;
+    void mutate({ type: 'reorder', ids, draggedId: source }).then((result) => {
+      if (!result || ids[0] !== source) return;
+      setExpanded(new Set([source])); setCollapsed(new Set(tasks.filter((task) => task.id !== source).map((task) => task.id)));
+    });
+  });
+  const dragTask = drag ? tasks.find((task) => task.id === drag.id) : null;
   const person = (name: string) => { const element = document.getElementById(`tl-person-${name}`); element?.scrollIntoView({ block: 'nearest' });
     element?.classList.add('tl-located'); setTimeout(() => element?.classList.remove('tl-located'), 1600); };
   const card = (task: Task) => <TaskCard key={task.id} task={task} tasks={groups.active} now={now} mutate={mutate}
+    dragging={drag?.id === task.id} drop={slot?.id === task.id ? (slot.after ? 'after' : 'before') : undefined}
     expanded={expanded.has(task.id) || (current === task.id && !collapsed.has(task.id))} current={current === task.id}
     onToggle={() => { const open = expanded.has(task.id) || (current === task.id && !collapsed.has(task.id));
       setExpanded((old) => { const next = new Set(old); if (open) next.delete(task.id); else next.add(task.id); return next; });
       setCollapsed((old) => { const next = new Set(old); if (open) next.add(task.id); else next.delete(task.id); return next; });
     }} onWrite={write} onComplete={() => requestComplete(task.id)} onWait={() => setEditingWaiting(task.id)} onPerson={person}
-    onDrag={(event) => { if (event.button !== 0) return; event.preventDefault();
-      dragged.current = { id: task.id, x: event.clientX, y: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId);
-    }} locateLine={location?.taskId === task.id ? location.lineId : undefined} />;
+    onDrag={(event) => startDrag(task.id, event)} locateLine={location?.taskId === task.id ? location.lineId : undefined} />;
   const waitingTask = tasks.find((task) => task.id === editingWaiting && task.status === 'active');
   const completedTask = tasks.find((task) => task.id === complete);
   const oldArchive = tasks.find((task) => task.id === archive && task.status === 'done' && !groups.done.some((t) => t.id === task.id));
-  return <section ref={root} className="workspace task-list" aria-label="任务清单" data-active={active}
-    onPointerMove={(event) => { const drag = dragged.current;
-      if (drag && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 4) drag.moved = true; }}
-    onPointerUp={(event) => { if (!dragged.current) return;
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-task-id]')?.dataset.taskId;
-      if (target) drop(target); else dragged.current = null; }} onPointerCancel={() => { dragged.current = null; }}>
+  return <section ref={root} className="workspace task-list" aria-label="任务清单" data-active={active}>
     <header className="tl-heading"><div><h1>{view === 'list' ? '清单' : '时间轴'}</h1><p>{now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })}
       {' · '}浮在上面 {groups.floating.length} · 沉底 {groups.sunk.length}</p></div>
       <div className="tl-heading-actions"><button className="button" onClick={openSearch}>⌕ 搜索任务和记录 <kbd>⌘F</kbd></button>
@@ -165,6 +165,10 @@ export function TaskList({ active = true }: { active?: boolean }) {
       </section>
     </section><WaitingPanel tasks={tasks} now={now} mutate={mutate} locate={locate} /></div>
       : <Timeline tasks={tasks} now={now} locate={locate} offset={offset} onOffset={setOffset} />}
+    {drag && dragTask && <div className="tl-drag-preview" aria-hidden="true"
+      style={{ left: Math.max(8, Math.min(drag.x + 16, window.innerWidth - Math.min(drag.width, 440) - 16)),
+        top: Math.min(drag.y + 12, window.innerHeight - 100), width: Math.min(drag.width, 440) }}>
+      <strong>{dragTask.title}</strong><span>{summary(dragTask, now)}</span></div>}
     <QuickCapture tasks={tasks} notify={notify} onSaved={async (taskId) => { await refresh(); locate(taskId); }} />
     {notice && <div className={`tl-toast ${notice.token ? 'tl-toast-success' : 'tl-toast-error'}`} role={notice.token ? 'status' : 'alert'}>
       <svg className="tl-toast-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">

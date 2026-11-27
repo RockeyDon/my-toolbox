@@ -29,7 +29,7 @@ export function Timeline({ tasks, now, locate, offset, onOffset }: {
     <button className={`button ${!weekly ? 'primary' : ''}`} onClick={() => { setWeekly(false); onOffset(0); }}>近 3 周</button>
     <button className={`button ${weekly ? 'primary' : ''}`} onClick={() => { setWeekly(true); onOffset(0); }}>近 3 月</button></div>
     <div className="tl-timeline-scroll"><div className="tl-timeline-grid"
-      style={{ minWidth: `${222 + count * 40}px`, gridTemplateColumns: `220px repeat(${count}, minmax(40px, 1fr))` }}>
+      style={{ minWidth: `${222 + count * 48}px`, gridTemplateColumns: `220px repeat(${count}, minmax(48px, 1fr))` }}>
       <div className="tl-timeline-head">任务 · 最近一次动静</div>{dates.map((date, index) => <div key={date.toISOString()}
         className={`tl-timeline-date ${Math.floor((dayNumber(now) - dayNumber(date)) / step) === 0 ? 'today' : ''}
           ${!weekly && [0, 6].includes(date.getDay()) ? 'weekend' : ''}`}>
@@ -45,7 +45,7 @@ export function Timeline({ tasks, now, locate, offset, onOffset }: {
           <button className="tl-timeline-name" onClick={() => locate(task.id, null)}><strong>{task.title}</strong>
             <small>{task.status === 'done' ? '已完成 · ' : state === 'sunk' ? '沉底 · ' : state === 'current' ? '刚才在做 · ' : ''}
               {shortDate(last)} 最近动过</small></button>
-          <div className="tl-timeline-track" style={{ gridTemplateColumns: `repeat(${count}, minmax(40px, 1fr))` }}>
+          <div className="tl-timeline-track" style={{ gridTemplateColumns: `repeat(${count}, minmax(48px, 1fr))` }}>
             {base && <span className="tl-track tl-track-idle" style={base} />}
             {allDays.slice(0, -1).map((day, index) => {
               const next = allDays[index + 1]!; if (next - day > 2) return null;

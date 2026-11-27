@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Select } from '../../components/Select';
+import { InlineEdit } from './InlineEdit';
+import { useMenuDismiss } from './useMenuDismiss';
 import { Composer } from './Composer';
 import { shortDate } from './dates';
 import type { Kind, Line, Mutate, Task } from './types';
@@ -9,6 +11,7 @@ export function TaskLine({ line, task, tasks, mutate, stopped, onWait, selected,
 }) {
   const [menu, setMenu] = useState(false); const [mode, setMode] = useState<'edit' | 'answer' | 'move' | null>(null);
   const [full, setFull] = useState(false); const [target, setTarget] = useState('');
+  const menuRoot = useMenuDismiss<HTMLDivElement>(menu, () => setMenu(false));
   const readOnly = task.status === 'done'; const checked = line.kind === 'todo' && !!line.checkedAt;
   const answered = line.kind === 'ask' && !!line.answeredAt;
   const targets = tasks.filter((t) => t.status === 'active' && t.id !== task.id);
@@ -29,7 +32,7 @@ export function TaskLine({ line, task, tasks, mutate, stopped, onWait, selected,
     else setMode(mode === 'answer' ? null : 'answer');
   };
   const action = async (kind: Kind) => { if (await mutate({ type: 'changeKind', lineId: line.id, kind })) setMenu(false); };
-  return <div className={`tl-line-wrap ${selected ? 'tl-line-selected' : ''}`} id={`tl-line-${line.id}`}>
+  return <div ref={menuRoot} className={`tl-line-wrap ${selected ? 'tl-line-selected' : ''}`} id={`tl-line-${line.id}`}>
     <div className={`tl-line tl-${line.kind} ${checked || answered ? 'tl-line-closed' : ''}`} tabIndex={0} onFocus={onSelect}
       onContextMenu={(event) => { if (!readOnly) { event.preventDefault(); setMenu(true); onSelect(); } }}>
       <button className={`tl-marker ${checked ? 'checked' : ''}`} onClick={iconClick} disabled={readOnly && line.kind !== 'note'}
@@ -37,10 +40,14 @@ export function TaskLine({ line, task, tasks, mutate, stopped, onWait, selected,
         aria-label={line.kind === 'todo' ? `${checked ? '取消' : ''}勾选 ${line.text}` : line.kind === 'ask' ? `回答 ${line.text}` : '展开记录'}>
         {line.kind === 'todo' ? checked ? '✓' : '□' : line.kind === 'ask' ? answered ? '◉' : '?' : '≡'}
       </button>
-      <div className="tl-line-text" onDoubleClick={() => { if (!readOnly) setMode('edit'); }}>
+      <div className="tl-line-text" tabIndex={readOnly ? undefined : 0} title={readOnly ? undefined : '双击编辑 · F2 编辑'}
+        onKeyDown={(event) => { if (event.key === 'F2' && !readOnly) { event.preventDefault(); setMode('edit'); } }}
+        onDoubleClick={() => { if (!readOnly) setMode('edit'); }}>
+        {mode === 'edit' && !readOnly ? <InlineEdit initial={line.text} label="编辑任务内容" multiline
+          onSave={async (text) => !!await mutate({ type: 'editLine', lineId: line.id, text })} onClose={() => setMode(null)} /> : <>
         <span className={checked ? 'tl-strike' : ''}>{full ? line.text : line.text.split('\n')[0]}</span>
         {line.text.includes('\n') && <button className="tl-text-button tl-line-count" onClick={() => setFull(!full)}>{full ? '收起' : `${line.text.split('\n').length} 行`}</button>}
-        {answered && <span className="tl-answer"> → {line.answer}</span>}{stopped && <span className="tl-here">停在这</span>}
+        {answered && <span className="tl-answer"> → {line.answer}</span>}{stopped && <span className="tl-here">停在这</span>}</>}
       </div><time className="tl-date">{shortDate(line.createdAt)}</time>
       {!readOnly && <button className="tl-icon-button tl-line-menu" aria-label={`行菜单 ${line.text}`} aria-expanded={menu}
         onClick={() => { setMenu(!menu); onSelect(); }}>⋯</button>}
@@ -51,12 +58,8 @@ export function TaskLine({ line, task, tasks, mutate, stopped, onWait, selected,
         {stopped && task.stopLineId ? '自动跟随最新行' : '标记停在这'}</button>
       <button className="tl-text-button" onClick={() => { onWait(); setMenu(false); }}>设置在等谁…</button>
       <button className="tl-text-button" onClick={() => { setTarget(targets[0]?.id ?? ''); setMode('move'); setMenu(false); }}>移到其他任务…</button>
-      <button className="tl-text-button" onClick={() => { setMode('edit'); setMenu(false); }}>编辑</button>
       <button className="tl-text-button tl-danger" onClick={() => void mutate({ type: 'deleteLine', lineId: line.id })}>删除这一行</button>
-      <button className="tl-text-button" onClick={() => setMenu(false)}>收起</button>
     </div>}
-    {mode === 'edit' && !readOnly && <Composer initial={line.text} placeholder="修改这一行" label="修改这一行" onCancel={() => setMode(null)}
-      onSubmit={async (text) => { const ok = !!await mutate({ type: 'editLine', lineId: line.id, text }); if (ok) setMode(null); return ok; }} />}
     {mode === 'answer' && !readOnly && <Composer initial={line.answer ?? ''} placeholder="写下结论，Enter 保存" onCancel={() => setMode(null)}
       onSubmit={async (answer) => { const ok = !!await mutate({ type: 'answer', lineId: line.id, answer }); if (ok) setMode(null); return ok; }} />}
     {mode === 'move' && !readOnly && <div className="tl-inline-form"><Select label="目标任务" value={target} options={targets.map((t) => ({ value: t.id, label: t.title }))}
