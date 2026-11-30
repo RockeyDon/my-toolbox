@@ -132,6 +132,34 @@ pub fn build_request(model: &ModelProfile, system: &str, user: &str) -> Request 
     }
 }
 
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Message {
+    pub role: String,
+    pub content: String,
+}
+
+pub fn build_messages_request(model: &ModelProfile, system: &str, messages: &[Message]) -> Request {
+    let mut request = build_request(model, system, "");
+    let values: Vec<Value> = messages
+        .iter()
+        .map(|m| json!({"role": m.role, "content": m.content}))
+        .collect();
+    match model.mode {
+        Mode::ChatCompletions => {
+            let mut all = Vec::new();
+            if !system.trim().is_empty() {
+                all.push(json!({"role": "system", "content": system.trim()}));
+            }
+            all.extend(values);
+            request.body["messages"] = json!(all);
+        }
+        Mode::Responses => request.body["input"] = json!(values),
+        Mode::Messages => request.body["messages"] = json!(values),
+    }
+    request
+}
+
 fn error_message(value: &Value) -> String {
     let error = value.get("error").unwrap_or(value);
     let error = error.get("error").unwrap_or(error);

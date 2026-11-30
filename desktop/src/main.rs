@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agent_search;
 mod model_client;
 mod prompt_debug;
 mod quick_commands;
@@ -12,9 +13,20 @@ fn main() {
             quick_commands::setup(app)?;
             prompt_debug::setup(app)?;
             task_list::setup(app)?;
+            agent_search::setup(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            agent_search::search_run,
+            agent_search::search_stop,
+            agent_search::search_load_config,
+            agent_search::search_save_config,
+            agent_search::search_list_official,
+            agent_search::search_save_official,
+            agent_search::search_delete_official,
+            agent_search::search_list_blacklist,
+            agent_search::search_save_blacklist,
+            agent_search::search_delete_blacklist,
             quick_commands::qc_load,
             quick_commands::qc_update,
             quick_commands::qc_scan,
