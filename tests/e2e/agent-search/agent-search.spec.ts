@@ -1,0 +1,157 @@
+import { expect, test, type Page } from '@playwright/test';
+import { installSearchMock } from './agent-search-mock';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(installSearchMock); await page.goto('/');
+  await page.getByRole('button', { name: '智能搜索', exact: true }).click();
+});
+async function send(page: Page, text: string) {
+  await page.getByRole('textbox', { name: '输入问题' }).fill(text);
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(page.getByRole('button', { name: '停止', exact: true })).toHaveCount(0);
+}
+const users = (page: Page) => page.getByRole('article', { name: '用户消息' });
+const assistants = (page: Page) => page.getByRole('article', { name: '助手消息' });
+
+test('多轮历史、分支切换和删除不影响后代', async ({ page }) => {
+  await send(page, '第一问'); await send(page, '第二问');
+  const runs = await page.evaluate(() => (window as unknown as { searchRuns: { history: unknown[] }[] }).searchRuns);
+  expect(runs[1]!.history).toHaveLength(2);
+  await users(page).first().hover(); await users(page).first().getByRole('button', { name: '修改' }).click();
+  await page.getByRole('textbox', { name: '修改消息' }).fill('修改第一问');
+  await page.getByRole('button', { name: '发送修改' }).click();
+  await expect(assistants(page)).toHaveCount(1); await expect(assistants(page).first()).toContainText('回答：修改第一问');
+  await page.getByRole('button', { name: '上一个分支' }).click(); await expect(users(page)).toHaveCount(2);
+  await users(page).first().hover(); await users(page).first().getByRole('button', { name: '删除' }).click();
+  await expect(users(page)).toHaveCount(1); await expect(assistants(page)).toHaveCount(2);
+  await page.getByRole('button', { name: '下一个分支' }).click(); await expect(users(page)).toHaveCount(1);
+  await expect(users(page).first()).toContainText('修改第一问');
+});
+
+test('搜索过程表格、来源跳转、Markdown 和当前分支导出', async ({ page }, testInfo) => {
+  await send(page, '测试问题'); await expect(assistants(page).getByRole('heading', { name: '回答：测试问题' })).toBeVisible();
+  await expect(assistants(page).getByRole('table')).toHaveCount(1);
+  await page.getByRole('button', { name: '定位来源 1', exact: true }).click();
+  await expect(page.locator('.as-process')).toHaveAttribute('open', '');
+  await expect(page.locator('.as-process tbody tr')).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('search-interface.png'), fullPage: true });
+  await page.locator('.as-process').getByRole('button', { name: '[1] 示例文档' }).click();
+  expect(await page.evaluate(() => (window as unknown as { searchUrls: string[] }).searchUrls)).toEqual(['https://example.com/docs']);
+  await page.locator('.as-process summary').click();
+  await page.getByRole('button', { name: '保存对话' }).click();
+  const exported = await page.evaluate(() => (window as unknown as { searchExports: string[] }).searchExports[0]);
+  expect(exported).toContain('示例摘要'); expect(exported).toContain('示例查询'); expect(exported).toContain('## 用户');
+});
+
+test('多选复制删除、工具切换保留内存', async ({ page }, testInfo) => {
+  await send(page, '第一问'); await send(page, '第二问');
+  await expect(page.getByRole('button', { name: '多选', exact: true })).toHaveCount(0);
+  await page.locator('.as-chat').evaluate((element) => { element.scrollTop = 0; });
+  const chat = (await page.locator('.as-chat').boundingBox())!;
+  const first = (await users(page).first().boundingBox())!; const answer = (await assistants(page).first().boundingBox())!;
+  await page.mouse.move(chat.x + 8, first.y + 3); await page.mouse.down();
+  await page.mouse.move(chat.x + chat.width - 12, answer.y + answer.height - 3, { steps: 12 });
+  await expect(page.locator('.as-marquee')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('marquee-selection.png') }); await page.mouse.up();
+  await expect(page.locator('.as-marquee')).toHaveCount(0);
+  await expect(page.getByRole('toolbar', { name: '消息多选' })).toContainText('已选 2 条');
+  await page.getByRole('button', { name: '复制选中' }).click();
+  const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+  expect(copied).toContain('## 用户\n\n第一问'); expect(copied).toContain('## 助手');
+  await page.getByRole('button', { name: '删除选中' }).click(); await expect(users(page)).toHaveCount(1);
+  await page.getByRole('button', { name: '字符工具', exact: true }).click();
+  await page.getByRole('button', { name: '智能搜索', exact: true }).click(); await expect(users(page)).toHaveCount(1);
+  await page.reload(); await page.getByRole('button', { name: '智能搜索', exact: true }).click(); await expect(users(page)).toHaveCount(0);
+});
+
+test('停止、错误与后续历史隔离', async ({ page }) => {
+  await page.getByRole('textbox', { name: '输入问题' }).fill('slow'); await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(assistants(page)).toContainText('部分回答'); await expect(assistants(page).getByRole('button', { name: '选择消息' })).toBeDisabled();
+  await page.getByRole('button', { name: '停止' }).click(); await expect(assistants(page)).toContainText('已停止');
+  await send(page, 'fail'); await expect(page.getByRole('alert')).toContainText('模拟请求失败');
+  await send(page, '继续');
+  const history = await page.evaluate(() => (window as unknown as { searchRuns: { history: { role: string }[] }[] }).searchRuns.at(-1)!.history);
+  expect(history.map((message) => message.role)).toEqual(['user', 'user']);
+});
+
+test('模型、官方站点和黑名单设置', async ({ page }, testInfo) => {
+  await page.getByRole('button', { name: '搜索设置' }).click(); const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('搜索 API Key').fill('new-key'); await dialog.getByLabel('Model').fill('new-model');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await page.getByRole('button', { name: '搜索设置' }).click(); await dialog.getByRole('tab', { name: '官方站点' }).click();
+  await dialog.getByRole('button', { name: '添加站点', exact: true }).click();
+  await expect(dialog.getByLabel('证据链接')).toHaveCount(0);
+  await dialog.getByLabel('实体名称').fill('示例'); await dialog.getByLabel('官方域名').fill('example.com');
+  await dialog.getByRole('button', { name: '添加站点' }).click();
+  await expect(dialog.locator('.as-rule')).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('official-settings.png') });
+  await dialog.getByRole('tab', { name: '黑名单' }).click(); await dialog.getByLabel('屏蔽域名').fill('blocked.example');
+  await dialog.getByRole('button', { name: '添加域名' }).click(); await expect(dialog.locator('.as-rule')).toHaveCount(2);
+  await page.screenshot({ path: testInfo.outputPath('blacklist-settings.png') });
+  await dialog.locator('.as-rule').filter({ hasText: 'blocked.example' }).getByRole('button', { name: '删除 blocked.example' }).click();
+  await expect(dialog.locator('.as-rule')).toHaveCount(1);
+});
+
+test('最小窗口可阅读和操作，纯文本输入不注入 HTML', async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 540 }); await send(page, '<img src=x onerror=alert(1)>');
+  await expect(page.locator('.agent-search img')).toHaveCount(0);
+  const composer = await page.locator('.as-composer').boundingBox();
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(540);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(760);
+});
+
+test('无模型禁止发送、取消编辑保留分支、启动失败可以继续发送', async ({ page }) => {
+  await page.evaluate(() => { window.name = 'no-model'; });
+  await page.reload(); await page.getByRole('button', { name: '智能搜索', exact: true }).click();
+  await page.getByRole('textbox', { name: '输入问题' }).fill('测试');
+  await expect(page.getByRole('button', { name: '发送', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: '搜索设置' }).click(); const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('BASE_URL').fill('https://example.com'); await dialog.getByLabel('API Key', { exact: true }).fill('test');
+  await dialog.getByLabel('Model').fill('test'); await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await send(page, '问题'); await users(page).first().hover();
+  await users(page).first().getByRole('button', { name: '修改' }).click();
+  await page.getByRole('textbox', { name: '修改消息' }).fill('不保存的修改');
+  await page.getByRole('button', { name: '取消修改', exact: true }).click();
+  await expect(users(page).first()).toContainText('问题'); await expect(page.getByLabel('对话分支')).toHaveCount(0);
+  await send(page, 'invoke-fail'); await expect(page.getByRole('alert')).toContainText('模拟启动失败');
+  await send(page, '恢复'); await expect(assistants(page).last()).toContainText('回答：恢复');
+  await expect(page.getByText('不应出现的迟到事件')).toHaveCount(0);
+});
+
+
+test('编辑保持气泡尺寸，复制提示悬浮且自动消失', async ({ page }, testInfo) => {
+  await send(page, '这是一条用于验证编辑尺寸的消息');
+  const message = users(page).first(); const before = (await message.boundingBox())!;
+  await message.hover(); await message.getByRole('button', { name: '修改', exact: true }).click();
+  const editing = (await message.boundingBox())!;
+  await page.screenshot({ path: testInfo.outputPath('edit-message.png') });
+  expect(Math.abs(editing.width - before.width)).toBeLessThan(2); expect(Math.abs(editing.height - before.height)).toBeLessThan(2);
+  await page.getByRole('button', { name: '取消修改' }).click();
+  const composer = (await page.locator('.as-composer').boundingBox())!;
+  await message.hover(); await message.getByRole('button', { name: '复制', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('已复制');
+  expect((await page.locator('.as-composer').boundingBox())!.y).toBe(composer.y);
+  await expect(page.getByRole('status')).toHaveCount(0);
+  const sendButton = page.getByRole('button', { name: '发送', exact: true });
+  await expect(sendButton.locator('svg')).toHaveCount(1); await expect(sendButton).toHaveText('');
+});
+
+
+test('拖框滚动选择，Esc 取消，气泡文字保留原生选择', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  for (let index = 0; index < 5; index++) await send(page, `问题 ${index}`);
+  const chat = page.locator('.as-chat'); await chat.evaluate((element) => { element.scrollTop = 0; });
+  const bounds = (await chat.boundingBox())!;
+  await page.mouse.move(bounds.x + 7, bounds.y + 8); await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width - 15, bounds.y + bounds.height - 5, { steps: 12 });
+  await expect(page.locator('.as-marquee')).toBeVisible();
+  await expect.poll(() => chat.evaluate((element) => element.scrollTop)).toBeGreaterThan(60);
+  await page.keyboard.press('Escape'); await page.mouse.up();
+  await expect(page.getByRole('toolbar', { name: '消息多选' })).toHaveCount(0); await expect(page.locator('.as-marquee')).toHaveCount(0);
+  await chat.evaluate((element) => { element.scrollTop = 0; });
+  const text = users(page).first().locator('.as-user-text'); const rect = (await text.boundingBox())!;
+  await page.mouse.move(rect.x + 2, rect.y + rect.height / 2); await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width - 2, rect.y + rect.height / 2, { steps: 8 }); await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toContain('问题');
+  await expect(page.getByRole('toolbar', { name: '消息多选' })).toHaveCount(0);
+});

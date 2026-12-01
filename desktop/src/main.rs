@@ -18,6 +18,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             agent_search::search_run,
+            agent_search::search_export_markdown,
+            agent_search::search_open_url,
             agent_search::search_stop,
             agent_search::search_load_config,
             agent_search::search_save_config,

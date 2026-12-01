@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { append, deleteMessages, emptyConversation, exportMarkdown, history, path, receive, switchBranch } from '../../../frontend/src/features/agent-search/conversation';
+import type { Conversation, Trace } from '../../../frontend/src/features/agent-search/types';
+
+function answer(tree: Conversation, text: string, parentId?: string) {
+  const result = append(tree, text, parentId);
+  return receive(receive(result.tree, result.assistantId, { type: 'delta', text: `回答：${text}` }), result.assistantId, { type: 'done' });
+}
+describe('智能搜索对话树', () => {
+  it('发送当前路径的历史，修改不覆盖旧分支，首轮也可切换', () => {
+    const original = answer(answer(emptyConversation(), '第一问'), '第二问');
+    const originalPath = path(original);
+    expect(history(original)).toHaveLength(4);
+    expect(history(original, originalPath[2]!.id)).toHaveLength(2);
+    const edited = answer(original, '第二问修改', originalPath[2]!.parentId);
+    expect(path(edited).map((node) => node.text)).toEqual(['第一问', '回答：第一问', '第二问修改', '回答：第二问修改']);
+    const restored = switchBranch(edited, originalPath[2]!.parentId, originalPath[2]!.id);
+    expect(path(restored).map((node) => node.id)).toEqual(originalPath.map((node) => node.id));
+    const rootBranch = answer(restored, '新的第一问', '');
+    expect(path(rootBranch).map((node) => node.text)).toEqual(['新的第一问', '回答：新的第一问']);
+    expect(path(switchBranch(rootBranch, '', originalPath[0]!.id)).map((node) => node.id)).toEqual(originalPath.map((node) => node.id));
+  });
+  it('多层分支记住各自后续路径', () => {
+    const original = answer(answer(emptyConversation(), '第一问'), '第二问');
+    const firstRoot = original.activeRoot!;
+    const other = answer(answer(original, '另一问', ''), '后续');
+    const otherPath = path(other);
+    expect(path(switchBranch(switchBranch(other, '', firstRoot), '', other.activeRoot!))).toEqual(otherPath);
+  });
+  it('删除仅影响选中消息，不删除后代或分支结构', () => {
+    const original = answer(answer(emptyConversation(), '第一问'), '第二问');
+    const nodes = path(original);
+    const deleted = deleteMessages(original, new Set([nodes[0]!.id, nodes[2]!.id]));
+    expect(path(deleted).map((node) => node.text)).toEqual(['回答：第一问', '回答：第二问']);
+    expect(path(deleted, true)).toHaveLength(4);
+    expect(history(deleted)).toEqual([{ role: 'assistant', content: '回答：第一问' }, { role: 'assistant', content: '回答：第二问' }]);
+  });
+  it('停止或失败的部分正文不进入上下文，终态后事件被忽略', () => {
+    for (const type of ['stopped', 'error'] as const) {
+      const result = append(emptyConversation(), '问题');
+      let tree = receive(result.tree, result.assistantId, { type: 'delta', text: '部分回答' });
+      tree = receive(tree, result.assistantId, type === 'error' ? { type, message: '错误' } : { type });
+      expect(history(tree)).toEqual([{ role: 'user', content: '问题' }]);
+      expect(receive(tree, result.assistantId, { type: 'delta', text: '迟到事件' })).toBe(tree);
+      expect(exportMarkdown(tree)).toContain('部分回答');
+    }
+  });
+  it('导出当前分支完整过程，不含其他分支、删除消息或配置', () => {
+    const original = answer(emptyConversation(), '原问题');
+    const result = append(original, '新问题', '');
+    const trace: Trace = { search: true, entity: '示例', historyCount: 0, official: '已确认', stages: [{ name: '读取资料', elapsedMs: 200 }],
+      queries: [{ query: '查询', count: 2, error: null }], pages: [{ url: 'https://example.com', title: 'A|B', queries: ['查询'],
+        status: '读取成功', purpose: '回答取材', official: true, excerpt: '摘要\n下一行', sourceId: 1 }] };
+    const tree = receive(receive(result.tree, result.assistantId, { type: 'trace', trace }), result.assistantId, { type: 'done' });
+    const markdown = exportMarkdown(deleteMessages(tree, new Set([tree.activeRoot!])));
+    expect(markdown).not.toContain('原问题'); expect(markdown).not.toContain('新问题');
+    expect(markdown).toContain('A\\|B'); expect(markdown).toContain('摘要<br>下一行'); expect(markdown).toContain('读取资料');
+    expect(markdown).toContain('| 编号 | 网页 | 查询 | 用途 | 状态 | 官方 | 摘要 |\n|---|');
+  });
+});

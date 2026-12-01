@@ -244,12 +244,6 @@ fn diverse_hits(hits: Vec<Hit>, limit: usize) -> Vec<Hit> {
     selected.truncate(limit);
     selected
 }
-fn progress(channel: &Channel<Event>, stage: &str) {
-    let _ = channel.send(Event::Progress {
-        stage: stage.into(),
-    });
-}
-
 pub async fn run(
     client: reqwest::Client,
     store: Arc<Mutex<rules::Store>>,
@@ -258,12 +252,17 @@ pub async fn run(
     channel: &Channel<Event>,
 ) -> Result<(), String> {
     let model = config.model_profile.ok_or("请先配置搜索模块模型")?;
+    let mut trace = super::trace::Recorder::new(
+        channel,
+        request.history.len(),
+        vec![model.api_key.clone(), config.search_api_key.clone()],
+    );
     let mut messages = request.history;
     messages.push(Message {
         role: "user".into(),
         content: request.text,
     });
-    progress(channel, "分析问题");
+    trace.stage("分析问题");
     let plan: Plan = model_json(
         &client,
         &model,
@@ -275,6 +274,9 @@ pub async fn run(
         &messages,
     )
     .await?;
+    trace.data.search = Some(plan.search);
+    trace.data.entity = plan.entity.clone();
+    trace.publish();
     let mut sources = Vec::new();
     if plan.search {
         if config.search_api_key.trim().is_empty() {
@@ -298,7 +300,11 @@ pub async fn run(
             .as_deref()
             .and_then(|e| match_entity(e, &officials))
             .cloned();
-        progress(channel, "搜索网页");
+        trace.data.official = official
+            .as_ref()
+            .map(|item| format!("命中官方站点：{}", item.domain))
+            .unwrap_or_else(|| "尚未确认官方站点".into());
+        trace.stage("搜索网页");
         let mut queries = plan.queries.clone();
         if let Some(item) = &official {
             let q = format!("{} site:{}", plan.queries[0], item.domain);
@@ -315,27 +321,48 @@ pub async fn run(
             }
         }
         let mut jobs = tokio::task::JoinSet::new();
-        for query in queries {
+        trace.data.queries = queries
+            .iter()
+            .map(|query| super::trace::Query {
+                query: query.clone(),
+                count: None,
+                error: None,
+            })
+            .collect();
+        trace.publish();
+        for (index, query) in queries.into_iter().enumerate() {
             let client = client.clone();
             let key = config.search_api_key.clone();
             jobs.spawn(async move {
-                post::<SearchResponse>(
+                let result = post::<SearchResponse>(
                     &client,
                     &key,
                     "search",
                     json!({"query":query,"count":6,"need_content":false}),
                 )
-                .await
+                .await;
+                (index, query, result)
             });
         }
         let mut hits = Vec::new();
         let mut search_failures = Vec::new();
         while let Some(result) = jobs.join_next().await {
             match result {
-                Ok(Ok(response)) => hits.extend(response.results),
-                Ok(Err(error)) => search_failures.push(String::from(error)),
+                Ok((index, query, Ok(response))) => {
+                    trace.data.queries[index].count = Some(response.results.len());
+                    for hit in &response.results {
+                        trace.hit(&hit.url, &hit.title, &hit.summary, &query);
+                    }
+                    hits.extend(response.results);
+                }
+                Ok((index, _, Err(error))) => {
+                    let error = String::from(error);
+                    trace.data.queries[index].error = Some(error.clone());
+                    search_failures.push(error);
+                }
                 Err(error) => search_failures.push(error.to_string()),
             }
+            trace.publish();
         }
         if hits.is_empty() && !search_failures.is_empty() {
             return Err(format!(
@@ -344,7 +371,13 @@ pub async fn run(
             ));
         }
         let mut seen = std::collections::HashSet::new();
+        for page in &mut trace.data.pages {
+            if !allowed(&page.url, &blocked) {
+                page.status = "黑名单过滤".into();
+            }
+        }
         hits.retain(|h| allowed(&h.url, &blocked) && seen.insert(h.url.clone()));
+        trace.publish();
         if official.is_none() {
             if let Some(entity) = plan.entity.as_deref().filter(|e| !e.trim().is_empty()) {
                 let candidates: Vec<_> = hits
@@ -363,6 +396,12 @@ pub async fn run(
                             if hits.iter().any(|h| h.url == url)
                                 && url_host(&url).is_some_and(|h| rules::host_matches(&h, &domain))
                             {
+                                trace.data.official = format!("验证候选官方站点：{domain}");
+                                if let Some(record) = trace.page(&url) {
+                                    record.purpose = "官方验证".into();
+                                    record.status = "读取中".into();
+                                }
+                                trace.publish();
                                 let page: Option<Page> = match post(
                                     &client,
                                     &config.search_api_key,
@@ -372,9 +411,33 @@ pub async fn run(
                                 .await
                                 {
                                     Ok(page) => Some(page),
-                                    Err(PostError::PageNotFound(_)) => None,
-                                    Err(error) => return Err(error.into()),
+                                    Err(PostError::PageNotFound(_)) => {
+                                        if let Some(record) = trace.page(&url) {
+                                            record.status = "404".into();
+                                        }
+                                        None
+                                    }
+                                    Err(error) => {
+                                        let error = String::from(error);
+                                        if let Some(record) = trace.page(&url) {
+                                            record.status = "读取失败".into();
+                                            record.excerpt = error.clone();
+                                        }
+                                        return Err(error);
+                                    }
                                 };
+                                if let Some(record) = trace.page(&url) {
+                                    if let Some(page) = &page {
+                                        record.status = if page.content.trim().is_empty() {
+                                            "正文为空"
+                                        } else {
+                                            "待验证"
+                                        }
+                                        .into();
+                                        record.excerpt = page.content.chars().take(400).collect();
+                                    }
+                                }
+                                trace.publish();
                                 if let Some(page) =
                                     page.filter(|page| !page.content.trim().is_empty())
                                 {
@@ -386,6 +449,18 @@ pub async fn run(
                                         ),
                                     }];
                                     let verified: Discovery = model_json(&client, &model, "仅在网页内容明确证明它是该实体的官方网站时返回相同 domain 和 evidence_url；证据不足返回 null。只输出 JSON：{\"domain\":null,\"evidence_url\":null}。", &proof).await?;
+                                    let confirmed = verified.domain.as_deref()
+                                        == Some(domain.as_str())
+                                        && verified.evidence_url.as_deref() == Some(url.as_str());
+                                    if let Some(record) = trace.page(&url) {
+                                        record.status = if confirmed {
+                                            "验证通过"
+                                        } else {
+                                            "证据不足"
+                                        }
+                                        .into();
+                                    }
+                                    trace.publish();
                                     if verified.domain.as_deref() == Some(domain.as_str())
                                         && verified.evidence_url.as_deref() == Some(url.as_str())
                                     {
@@ -408,14 +483,36 @@ pub async fn run(
                 }
             }
         }
+        trace.data.official = official
+            .as_ref()
+            .map(|item| format!("已确认官方站点：{}", item.domain))
+            .unwrap_or_else(|| "未确认官方站点".into());
+        for page in &mut trace.data.pages {
+            page.official = official.as_ref().is_some_and(|item| {
+                url_host(&page.url).is_some_and(|host| rules::host_matches(&host, &item.domain))
+            });
+        }
         if let Some(item) = &official {
             hits.sort_by_key(|h| {
                 !url_host(&h.url).is_some_and(|host| rules::host_matches(&host, &item.domain))
             });
         }
-        progress(channel, "读取资料");
+        trace.stage("读取资料");
         let mut jobs = tokio::task::JoinSet::new();
+        for page in &mut trace.data.pages {
+            if page.status == "候选" {
+                page.status = "未选取".into();
+            }
+        }
         for hit in diverse_hits(hits, 5) {
+            if let Some(page) = trace.page(&hit.url) {
+                page.purpose = if page.purpose.is_empty() {
+                    "回答取材".into()
+                } else {
+                    format!("{}、回答取材", page.purpose)
+                };
+                page.status = "读取中".into();
+            }
             let client = client.clone();
             let key = config.search_api_key.clone();
             jobs.spawn(async move {
@@ -423,6 +520,7 @@ pub async fn run(
                 (hit, page)
             });
         }
+        trace.publish();
         let mut missing_pages = 0;
         let mut fetch_failures = Vec::new();
         while let Some(result) = jobs.join_next().await {
@@ -430,20 +528,44 @@ pub async fn run(
             let page = match page {
                 Ok(page) => page,
                 Err(PostError::PageNotFound(_)) => {
+                    if let Some(page) = trace.page(&hit.url) {
+                        page.status = "404".into();
+                        page.excerpt = "网页不存在".into();
+                    }
+                    trace.publish();
                     missing_pages += 1;
                     continue;
                 }
                 Err(error) => {
-                    fetch_failures.push(String::from(error));
+                    let error = String::from(error);
+                    if let Some(page) = trace.page(&hit.url) {
+                        page.status = "读取失败".into();
+                        page.excerpt = error.clone();
+                    }
+                    trace.publish();
+                    fetch_failures.push(error);
                     continue;
                 }
             };
             if page.content.trim().is_empty() {
+                if let Some(record) = trace.page(&hit.url) {
+                    record.status = "读取失败".into();
+                    record.excerpt = "搜索服务返回空网页正文".into();
+                }
                 return Err("搜索服务返回空网页正文".into());
             }
             let is_official = official.as_ref().is_some_and(|o| {
                 url_host(&hit.url).is_some_and(|h| rules::host_matches(&h, &o.domain))
             });
+            if let Some(record) = trace.page(&hit.url) {
+                record.status = "读取成功".into();
+                record.source_id = Some(sources.len() + 1);
+                record.official = is_official;
+                record.excerpt = page.content.chars().take(400).collect();
+                if !page.title.is_empty() {
+                    record.title = page.title.clone();
+                }
+            }
             sources.push(super::Source {
                 id: sources.len() + 1,
                 title: if page.title.is_empty() {
@@ -456,6 +578,7 @@ pub async fn run(
                 official: is_official,
                 content: page.content.chars().take(12000).collect(),
             });
+            trace.publish();
         }
         if sources.is_empty() && missing_pages > 0 {
             return Err(format!("搜索到的 {missing_pages} 个网页均无法抓取（404）"));
@@ -467,7 +590,7 @@ pub async fn run(
             sources: sources.iter().map(|s| s.public()).collect(),
         });
     }
-    progress(channel, "生成回答");
+    trace.stage("生成回答");
     let context = serde_json::to_string(&sources).map_err(|e| e.to_string())?;
     let system = format!(
         concat!(

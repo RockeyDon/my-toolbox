@@ -21,7 +21,8 @@ export function installTaskMock() {
   browser.__TAURI_INTERNALS__ = { invoke: async (command: string, args: Record<string, unknown> = {}) => {
     mock.calls.push(command);
     if (command === 'tl_load') { if (mock.failLoad) throw '加载失败'; return result().tasks; }
-    if (command === 'tl_load_config') return { version: 1, modelProfile: null };
+    if (command === 'tl_load_config') return { version: 1,
+      modelProfile: { baseUrl: 'https://model.test/v1', apiKey: 'test-key', model: 'test-model', mode: 'chatCompletions' } };
     if (command === 'tl_save_config') return args.config;
     if (command === 'tl_mutate') {
       const action = args.action as Action;

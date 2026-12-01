@@ -54,6 +54,9 @@ fn validate_official(item: &Official) -> Result<(), String> {
     {
         return Err("官方来源实体或域名无效".into());
     }
+    if item.manual && item.evidence_url.is_empty() {
+        return Ok(());
+    }
     let url = reqwest::Url::parse(&item.evidence_url).map_err(|_| "证据地址无效")?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none()
@@ -272,6 +275,20 @@ mod tests {
             .blacklist()
             .unwrap()
             .contains(&"example.com".into()));
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn manual_official_needs_no_evidence_but_automatic_discovery_does() {
+        let dir = dir();
+        let store = Store::open(dir.join("rules.json")).unwrap();
+        let mut manual = item("redis.io", true);
+        manual.evidence_url.clear();
+        store.save_official(manual.clone(), false).unwrap();
+        assert!(store.officials().unwrap()[0].evidence_url.is_empty());
+        assert!(store.save_official(manual, true).is_err());
+        let mut invalid = item("bad.example", true);
+        invalid.evidence_url = "not a URL".into();
+        assert!(store.save_official(invalid, false).is_err());
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]

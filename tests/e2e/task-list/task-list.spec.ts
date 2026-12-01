@@ -40,9 +40,8 @@ test('等待中的识别不会覆盖后来编辑的原文', async ({ page }) => 
   await flag(page, 'deferRecognition'); await expand(page);
   const input = page.getByRole('textbox', { name: '写入 整理文档' }); await input.fill('识别中的原文'); await input.press('Enter');
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { taskMock: { release: unknown } }).taskMock.release)).toBe(true);
-  await page.getByRole('button', { name: '行菜单 识别中的原文' }).click();
-  await card(page, 'b').getByRole('button', { name: '编辑', exact: true }).click();
-  await page.getByRole('textbox', { name: '修改这一行' }).fill('人工修改'); await page.getByRole('textbox', { name: '修改这一行' }).press('Enter');
+  await card(page, 'b').getByText('识别中的原文', { exact: true }).dblclick();
+  await page.getByRole('textbox', { name: '编辑任务内容' }).fill('人工修改'); await page.getByRole('textbox', { name: '编辑任务内容' }).press('Enter');
   await page.evaluate(() => (window as unknown as { taskMock: { release: () => void } }).taskMock.release());
   await expect(card(page, 'b').getByText('人工修改', { exact: true })).toBeVisible();
   await expect(card(page, 'b').getByRole('checkbox', { name: /人工修改/ })).toHaveCount(0);
@@ -80,7 +79,7 @@ test('完成确认、只读归档与撤销', async ({ page }) => {
 });
 
 test('搜索特殊字符并定位旧归档，恢复后编辑', async ({ page }) => {
-  await page.getByRole('button', { name: /搜索/ }).click();
+  await page.getByRole('button', { name: /搜索任务和记录/ }).click();
   const dialog = page.getByRole('dialog', { name: '搜索任务和记录' }); await dialog.getByRole('textbox').fill('[v1]');
   await expect(dialog.getByRole('option')).toHaveCount(1); await expect(dialog.locator('mark')).toHaveText('[v1]');
   await dialog.getByRole('textbox').press('Enter'); await expect(dialog).not.toBeVisible();
