@@ -86,7 +86,7 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
       {visible.length === 0 && <div className="as-welcome"><h2>智能搜索</h2><p>输入问题，开始一次有来源的检索</p><small>对话仅在本次运行中保留</small></div>}
       {structural.map((message) => <div key={message.id} className={`as-message-wrap ${message.role}`}>
         {branch(message)}{!message.deleted && <article className={`as-message ${message.role} ${selected.has(message.id) ? 'selected' : ''}`}
-          data-message-id={message.id} style={editing === message.id ? { width: editWidth } : undefined}
+          data-message-id={message.id} style={editing === message.id ? { minWidth: editWidth } : undefined}
           aria-label={`${message.role === 'user' ? '用户' : '助手'}消息`} tabIndex={selecting ? 0 : undefined}
           onClick={(event) => { if (selecting && !(event.target as HTMLElement).closest('button,a,summary,input,textarea')) choose(message, event.shiftKey); }}
           onKeyDown={(event) => { if (selecting && event.target === event.currentTarget && event.key === ' ') { event.preventDefault(); choose(message, event.shiftKey); } }}>

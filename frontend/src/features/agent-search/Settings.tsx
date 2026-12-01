@@ -31,7 +31,7 @@ export function Settings({ config, onSave, onClose }: { config: Config; onSave: 
     {tab === 'model' && <form onSubmit={(event) => { event.preventDefault(); void perform(async () => { onSave(await api.saveConfig(draft)); onClose(); }); }}>
       <div className="as-model-fields"><ModelFields value={draft.modelProfile ?? emptyProfile()} disabled={busy}
         onChange={(patch) => setDraft((current) => ({ ...current, modelProfile: { ...(current.modelProfile ?? emptyProfile()), ...patch } }))} />
-        <label className="wide">DeepSeek 搜索 API Key<input aria-label="搜索 API Key" type="password" autoComplete="off" value={draft.searchApiKey}
+        <label className="wide">DeepSeek 搜索 API Key（可选）<input aria-label="搜索 API Key" placeholder="留空使用对话模型的 API Key" type="password" autoComplete="off" value={draft.searchApiKey}
           disabled={busy} onChange={(event) => setDraft({ ...draft, searchApiKey: event.target.value })} /></label>
       </div><p className="as-muted">配置和规则会保存；对话仅在本次运行中保留。</p>
       <div className="dialog-actions"><button type="button" className="button" disabled={busy} onClick={onClose}>取消</button>

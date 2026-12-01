@@ -106,25 +106,31 @@ async fn model_answer(
 ) -> Result<(), String> {
     let mut last_error = String::new();
     for attempt in 0..3 {
-        let mut output = String::new();
+        let mut output_started = false;
+        let mut has_text = false;
         let result = tokio::time::timeout(
-            std::time::Duration::from_secs(15),
+            std::time::Duration::from_secs(300),
             model_client::execute(
                 client,
                 build_messages_request(model, system, messages),
                 model.mode,
-                |text| output.push_str(&text),
+                |text| {
+                    if !text.is_empty() {
+                        output_started = true;
+                        has_text |= !text.trim().is_empty();
+                        let _ = channel.send(Event::Delta { text });
+                    }
+                },
             ),
         )
         .await
-        .map_err(|_| "模型请求超时".to_string())
+        .map_err(|_| "回答生成超时（300 秒），已收到的内容已保留".to_string())
         .and_then(|result| result.map_err(|e| model_client::redact(&e, &model.api_key)));
         match result {
-            Ok(()) if !output.trim().is_empty() => {
-                let _ = channel.send(Event::Delta { text: output });
-                return Ok(());
-            }
+            Ok(()) if has_text => return Ok(()),
+            Ok(()) if output_started => return Err("模型返回空文本".into()),
             Ok(()) => last_error = "模型返回空文本".into(),
+            Err(error) if output_started => return Err(error),
             Err(error) => last_error = error,
         }
         if attempt < 2 {
@@ -133,15 +139,16 @@ async fn model_answer(
     }
     Err(last_error)
 }
+#[derive(Debug)]
 enum PostError {
-    PageNotFound(String),
+    FetchUnavailable(String),
     Retryable(String),
     Other(String),
 }
 impl From<PostError> for String {
     fn from(error: PostError) -> Self {
         match error {
-            PostError::PageNotFound(message)
+            PostError::FetchUnavailable(message)
             | PostError::Retryable(message)
             | PostError::Other(message) => message,
         }
@@ -176,6 +183,7 @@ async fn post_once<T: serde::de::DeserializeOwned>(
     let response = client
         .post(format!("https://api.deepseek.com/v1/tools/{endpoint}"))
         .bearer_auth(key)
+        .timeout(std::time::Duration::from_secs(15))
         .json(&body)
         .send()
         .await
@@ -186,25 +194,32 @@ async fn post_once<T: serde::de::DeserializeOwned>(
             .text()
             .await
             .map_err(|e| PostError::Retryable(e.to_string()))?;
-        let message = format!(
-            "搜索服务 HTTP {status}：{}",
-            model_client::redact(&text.chars().take(500).collect::<String>(), key)
-        );
-        return Err(
-            if endpoint == "fetch" && status == reqwest::StatusCode::NOT_FOUND {
-                PostError::PageNotFound(message)
-            } else if status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
-                PostError::Retryable(message)
-            } else {
-                PostError::Other(message)
-            },
-        );
+        return Err(post_error(endpoint, status, &text, key));
     }
     response
         .json()
         .await
         .map_err(|e| PostError::Other(format!("搜索服务响应无效：{e}")))
 }
+fn post_error(endpoint: &str, status: reqwest::StatusCode, text: &str, key: &str) -> PostError {
+    let detail = model_client::redact(text, key)
+        .chars()
+        .take(500)
+        .collect::<String>();
+    if endpoint == "fetch" && status == reqwest::StatusCode::NOT_FOUND {
+        PostError::FetchUnavailable(format!(
+            "抓取服务无法读取（HTTP {status}，不代表原网页不存在）：{detail}"
+        ))
+    } else {
+        let message = format!("搜索服务 HTTP {status}：{detail}");
+        if status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
+            PostError::Retryable(message)
+        } else {
+            PostError::Other(message)
+        }
+    }
+}
+
 fn match_entity<'a>(entity: &str, items: &'a [Official]) -> Option<&'a Official> {
     items.iter().find(|item| {
         item.entity.eq_ignore_ascii_case(entity)
@@ -251,11 +266,12 @@ pub async fn run(
     request: RunRequest,
     channel: &Channel<Event>,
 ) -> Result<(), String> {
+    let search_api_key = config.effective_search_api_key().to_owned();
     let model = config.model_profile.ok_or("请先配置搜索模块模型")?;
     let mut trace = super::trace::Recorder::new(
         channel,
         request.history.len(),
-        vec![model.api_key.clone(), config.search_api_key.clone()],
+        vec![model.api_key.clone(), search_api_key.clone()],
     );
     let mut messages = request.history;
     messages.push(Message {
@@ -279,9 +295,6 @@ pub async fn run(
     trace.publish();
     let mut sources = Vec::new();
     if plan.search {
-        if config.search_api_key.trim().is_empty() {
-            return Err("请先配置 DeepSeek 搜索 API Key".into());
-        }
         if plan.queries.is_empty()
             || plan.queries.len() > 2
             || plan
@@ -330,9 +343,10 @@ pub async fn run(
             })
             .collect();
         trace.publish();
+        let mut search_results = vec![None; queries.len()];
         for (index, query) in queries.into_iter().enumerate() {
             let client = client.clone();
-            let key = config.search_api_key.clone();
+            let key = search_api_key.clone();
             jobs.spawn(async move {
                 let result = post::<SearchResponse>(
                     &client,
@@ -344,7 +358,6 @@ pub async fn run(
                 (index, query, result)
             });
         }
-        let mut hits = Vec::new();
         let mut search_failures = Vec::new();
         while let Some(result) = jobs.join_next().await {
             match result {
@@ -353,7 +366,7 @@ pub async fn run(
                     for hit in &response.results {
                         trace.hit(&hit.url, &hit.title, &hit.summary, &query);
                     }
-                    hits.extend(response.results);
+                    search_results[index] = Some(response.results);
                 }
                 Ok((index, _, Err(error))) => {
                     let error = String::from(error);
@@ -364,6 +377,8 @@ pub async fn run(
             }
             trace.publish();
         }
+        // Preserve query priority: completion timing must not promote official-site discovery over the user question.
+        let mut hits: Vec<Hit> = search_results.into_iter().flatten().flatten().collect();
         if hits.is_empty() && !search_failures.is_empty() {
             return Err(format!(
                 "所有搜索请求均失败：{}",
@@ -404,16 +419,17 @@ pub async fn run(
                                 trace.publish();
                                 let page: Option<Page> = match post(
                                     &client,
-                                    &config.search_api_key,
+                                    &search_api_key,
                                     "fetch",
                                     json!({"url":url}),
                                 )
                                 .await
                                 {
                                     Ok(page) => Some(page),
-                                    Err(PostError::PageNotFound(_)) => {
+                                    Err(PostError::FetchUnavailable(error)) => {
                                         if let Some(record) = trace.page(&url) {
-                                            record.status = "404".into();
+                                            record.status = "抓取服务无法读取".into();
+                                            record.excerpt = error;
                                         }
                                         None
                                     }
@@ -514,26 +530,25 @@ pub async fn run(
                 page.status = "读取中".into();
             }
             let client = client.clone();
-            let key = config.search_api_key.clone();
+            let key = search_api_key.clone();
             jobs.spawn(async move {
                 let page = post::<Page>(&client, &key, "fetch", json!({"url":hit.url})).await;
                 (hit, page)
             });
         }
         trace.publish();
-        let mut missing_pages = 0;
         let mut fetch_failures = Vec::new();
         while let Some(result) = jobs.join_next().await {
             let (hit, page) = result.map_err(|e| e.to_string())?;
             let page = match page {
                 Ok(page) => page,
-                Err(PostError::PageNotFound(_)) => {
+                Err(PostError::FetchUnavailable(error)) => {
                     if let Some(page) = trace.page(&hit.url) {
-                        page.status = "404".into();
-                        page.excerpt = "网页不存在".into();
+                        page.status = "抓取服务无法读取".into();
+                        page.excerpt = error.clone();
                     }
                     trace.publish();
-                    missing_pages += 1;
+                    fetch_failures.push(error);
                     continue;
                 }
                 Err(error) => {
@@ -580,9 +595,6 @@ pub async fn run(
             });
             trace.publish();
         }
-        if sources.is_empty() && missing_pages > 0 {
-            return Err(format!("搜索到的 {missing_pages} 个网页均无法抓取（404）"));
-        }
         if sources.is_empty() && !fetch_failures.is_empty() {
             return Err(format!("网页抓取均失败：{}", fetch_failures.join("；")));
         }
@@ -612,51 +624,5 @@ pub async fn run(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn parses_structured_plan_and_rejects_invalid_contract() {
-        let plan: Plan =
-            parse_json("```json\n{\"search\":true,\"entity\":null,\"queries\":[\"redis\"]}\n```")
-                .unwrap();
-        assert!(plan.search);
-        assert!(parse_json::<Plan>("{\"search\":true}").is_err());
-    }
-    #[test]
-    fn blocked_hosts_and_invalid_urls_are_rejected() {
-        let blocked = vec!["csdn.net".to_string()];
-        assert!(!allowed("https://blog.csdn.net/a", &blocked));
-        assert!(allowed("https://othercsdn.net/a", &blocked));
-        assert!(!allowed("file:///etc/passwd", &blocked));
-    }
-    #[test]
-    fn source_selection_prefers_distinct_domains_then_fills_remaining_slots() {
-        let hit = |url: &str| Hit {
-            title: url.into(),
-            url: url.into(),
-            summary: String::new(),
-            date: None,
-        };
-        let selected = diverse_hits(
-            vec![
-                hit("https://a.example/1"),
-                hit("https://a.example/2"),
-                hit("https://b.example/1"),
-                hit("https://c.example/1"),
-            ],
-            4,
-        );
-        assert_eq!(
-            selected
-                .iter()
-                .map(|item| item.url.as_str())
-                .collect::<Vec<_>>(),
-            vec![
-                "https://a.example/1",
-                "https://b.example/1",
-                "https://c.example/1",
-                "https://a.example/2"
-            ]
-        );
-    }
-}
+#[path = "engine_tests.rs"]
+mod tests;

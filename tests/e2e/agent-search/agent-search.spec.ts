@@ -155,3 +155,23 @@ test('拖框滚动选择，Esc 取消，气泡文字保留原生选择', async (
   expect(await page.evaluate(() => window.getSelection()?.toString())).toContain('问题');
   await expect(page.getByRole('toolbar', { name: '消息多选' })).toHaveCount(0);
 });
+
+test('短消息操作栏不折行，历史编辑由短变长可重新撑开', async ({ page }) => {
+  await send(page, '原始问题需要保留足够长度以验证反复编辑');
+  await users(page).first().hover(); await users(page).first().getByRole('button', { name: '修改', exact: true }).click();
+  await page.getByRole('textbox', { name: '修改消息' }).fill('短');
+  await page.getByRole('button', { name: '发送修改' }).click();
+  await expect(page.getByRole('button', { name: '停止', exact: true })).toHaveCount(0);
+  const message = users(page).first(); await message.hover(); const shortWidth = (await message.boundingBox())!.width;
+  const tools = message.locator('.as-message-tools');
+  expect((await tools.boundingBox())!.width).toBeGreaterThan(shortWidth);
+  for (const name of ['复制', '修改', '删除']) expect((await tools.getByRole('button', { name, exact: true }).boundingBox())!.height).toBeLessThan(36);
+  await message.getByRole('button', { name: '修改', exact: true }).click();
+  const input = page.getByRole('textbox', { name: '修改消息' });
+  await input.fill('这次输入一段更长的内容，编辑中的气泡应该随着文字横向展开，而不是永远被锁定在一个字的宽度');
+  expect((await message.boundingBox())!.width).toBeGreaterThan(shortWidth + 120);
+  await expect(input).toHaveJSProperty('scrollHeight', await input.evaluate((element) => element.clientHeight));
+  await page.getByRole('button', { name: '发送修改' }).click();
+  await expect(users(page).first()).toContainText('这次输入一段更长的内容');
+  expect((await users(page).first().boundingBox())!.width).toBeGreaterThan(shortWidth + 120);
+});

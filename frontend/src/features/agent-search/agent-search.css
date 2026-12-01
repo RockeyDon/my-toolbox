@@ -9,9 +9,10 @@
 .as-message.user { width: fit-content; max-width: 80%; margin-left: auto; background: var(--color-primary-soft); }
 .as-message.selected { background: var(--color-selected); }
 .as-user-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.as-message-tools { position: absolute; bottom: -30px; left: 0; display: flex; gap: 14px; opacity: 0; }
+.as-message-tools { width: max-content; white-space: nowrap; position: absolute; bottom: -30px; left: 0; display: flex; gap: 14px; opacity: 0; }
 .user .as-message-tools { left: auto; right: 0; }
 .as-message:hover .as-message-tools, .as-message:focus-within .as-message-tools { opacity: 1; }
+.as-message-tools button { flex-shrink: 0; }
 .as-message-tools button, .as-branch button { background: none; border: 0; color: var(--color-text-muted); cursor: pointer; padding: 4px; }
 .as-message-tools button:disabled, .as-branch button:disabled { opacity: .4; cursor: default; }
 .as-branch { display: flex; gap: 8px; align-items: center; font-size: 12px; margin-bottom: 4px; }
@@ -74,7 +75,7 @@
 .as-edit-field > span { visibility: hidden; min-height: 1lh; }
 .as-edit-field .as-editor { position: absolute; inset: 0; display: block; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0; border: 0;
   border-radius: 0; resize: none; outline: 0; overflow: hidden; background: transparent; color: inherit; }
-.as-edit-actions { position: absolute; right: 0; bottom: -39px; display: flex; align-items: center; gap: 8px; }
+.as-edit-actions { width: max-content; white-space: nowrap; position: absolute; right: 0; bottom: -39px; display: flex; align-items: center; gap: 8px; }
 .as-edit-actions .as-icon-button { width: 28px; height: 28px; }
 .as-edit-actions .as-edit-confirm { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface)); }
 .as-edit-actions .as-edit-cancel { color: var(--color-text-muted); background: var(--color-bg-muted); }

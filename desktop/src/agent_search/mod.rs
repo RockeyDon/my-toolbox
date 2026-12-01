@@ -25,11 +25,7 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     std::fs::create_dir_all(&dir)?;
     let store =
         rules::Store::open(dir.join("agentic-search.json")).map_err(std::io::Error::other)?;
-    let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(std::io::Error::other)?;
+    let client = build_client().map_err(std::io::Error::other)?;
     app.manage(AgentSearch {
         store: Arc::new(Mutex::new(store)),
         running: Arc::new(Mutex::new(None)),
@@ -37,6 +33,14 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     });
     Ok(())
 }
+fn build_client() -> Result<reqwest::Client, reqwest::Error> {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(5))
+        .read_timeout(Duration::from_secs(60))
+        .timeout(Duration::from_secs(300))
+        .build()
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RunRequest {
