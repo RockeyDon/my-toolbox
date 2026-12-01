@@ -73,8 +73,12 @@ export function TaskList({ active = true }: { active?: boolean }) {
     const promise = queue.current.then(run, run); queue.current = promise; return promise;
   }, [notify, refresh]);
   const write = async (taskId: string, text: string) => {
+    let config: api.Config;
+    try { config = await api.loadConfig(); }
+    catch (e) { notify(`模型配置读取失败：${String(e)}`); return false; }
     const result = await mutate({ type: 'addLine', taskId, text });
     if (!result?.lineId) return false;
+    if (!config.modelProfile) return true;
     void api.recognizeLine(result.lineId).then(async (recognized) => {
       if (recognized) await refresh();
     }).catch((e: unknown) => notify(`识别失败，原文已保存：${String(e)}`));

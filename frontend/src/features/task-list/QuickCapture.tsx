@@ -2,18 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import { Select } from '../../components/Select';
 import * as api from './api';
 import type { Capture, Task } from './types';
+import { useImeGuard } from './useImeGuard';
 export function QuickCapture({ tasks, onSaved, notify }: {
   tasks: Task[]; onSaved: (taskId: string) => Promise<void>; notify: (message: string) => void;
 }) {
   const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [saving, setSaving] = useState(false);
   const [capture, setCapture] = useState<Capture | null>(null); const [target, setTarget] = useState(''); const [title, setTitle] = useState('');
   const version = useRef(0); const mounted = useRef(true);
+  const ime = useImeGuard();
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const cancel = () => { version.current++; if (capture) void api.cancelCapture(capture.token).catch((e: unknown) => notify(String(e))); setCapture(null); };
   const submit = async () => {
     if (!text.trim() || busy || saving) return;
     const current = ++version.current; setBusy(true);
     try {
+      let config: api.Config;
+      try { config = await api.loadConfig(); }
+      catch (e) {
+        if (version.current === current && mounted.current) notify(`模型配置读取失败：${String(e)}`);
+        return;
+      }
+      if (version.current !== current || !mounted.current) return;
+      if (!config.modelProfile) { notify('请先在设置中配置识别模型'); return; }
       const result = await api.recognizeCapture(text);
       if (version.current !== current || !mounted.current) { await api.cancelCapture(result.token); return; }
       setCapture(result); const task = result.result.task;
@@ -41,8 +51,9 @@ export function QuickCapture({ tasks, onSaved, notify }: {
     </div>}
     <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <span className="tl-capture-label">随手写</span><textarea aria-label="随手写" placeholder="写一句，模型帮你找到任务…" rows={1} value={text} disabled={saving}
+        onCompositionStart={ime.onCompositionStart} onCompositionEnd={ime.onCompositionEnd}
         onChange={(event) => { cancel(); setText(event.target.value); }} onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
+          if (ime.shouldIgnoreKey(event)) return;
           if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!capture) void submit(); }
           if (event.key === 'Escape') { event.stopPropagation(); cancel(); }
         }} />
