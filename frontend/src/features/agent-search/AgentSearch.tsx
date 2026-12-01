@@ -42,7 +42,11 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
     if (!text.trim() || requestId.current || !config?.modelProfile) return;
     const current = treeRef.current; const messages = history(current, editId);
     const result = editId ? append(current, text.trim(), current.nodes[editId]!.parentId) : append(current, text.trim());
-    const id = crypto.randomUUID(); requestId.current = id; setRunning(true); setError(''); setNotice('');
+    const id = crypto.randomUUID(); requestId.current = id;
+    const assistant = result.tree.nodes[result.assistantId]!;
+    result.tree.nodes[result.assistantId] = { ...assistant, requestId: id, model: config.modelProfile.model,
+      protocol: config.modelProfile.mode, historyCount: messages.length };
+    setRunning(true); setError(''); setNotice('');
     following.current = true; update(result.tree); setEditing(null); if (!editId) setDraft('');
     try { await api.run({ requestId: id, text: text.trim(), history: messages }, (event) => {
       if (requestId.current !== id) return;
@@ -74,7 +78,7 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
   };
   return <main className="workspace agent-search">
     <header className="as-header"><h1>智能搜索</h1><div className="as-actions">
-      <button className="as-icon-button" title="保存对话" aria-label="保存对话" disabled={running || visible.length === 0}
+      <button className="as-icon-button" title="保存对话" aria-label="保存对话" disabled={visible.length === 0}
         onClick={() => void report(() => api.exportFile(exportMarkdown(treeRef.current)))}><Icon name="save" /></button>
       <SettingsButton disabled={running || !config} label="搜索设置" onClick={() => setSettings(true)} />
     </div></header>

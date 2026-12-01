@@ -46,13 +46,32 @@ export function receive(tree: Conversation, id: string, event: RunEvent): Conver
         error: event.type === 'error' ? event.message : '', elapsedMs: Date.now() - node.startedAt };
   return { ...tree, nodes: { ...tree.nodes, [id]: { ...node, ...patch } } };
 }
+function diagnosticMarkdown(diagnostics: NonNullable<Message['trace']>['diagnostics']) {
+  const lines = ['<details><summary>排查信息</summary>', ''];
+  for (const diagnostic of diagnostics) {
+    lines.push(`阶段：${diagnostic.stage}`);
+    diagnostic.attempts.forEach((attempt, index) => {
+      const parseError = attempt.parseError ? `；解析错误：${attempt.parseError}` : '';
+      lines.push(`- 第 ${index + 1} 次：${(attempt.elapsedMs / 1000).toFixed(1)} 秒；${attempt.result}${parseError}`);
+      if (attempt.responseText) lines.push('', '模型结构化输出：', '', '```text', attempt.responseText, '```');
+    });
+    lines.push('');
+  }
+  lines.push('</details>');
+  return lines;
+}
 export function processMarkdown(node: Message) {
   const trace = node.trace;
   const cell = (value: string) => value.replaceAll('|', '\\|').replaceAll('\n', '<br>');
   const pages = trace?.pages ?? node.sources.map((source) => ({ ...source, queries: [], status: '读取成功', purpose: '回答取材', sourceId: source.id }));
   return [`### 搜索过程 · ${{ running: '运行中', done: '已完成', stopped: '已停止', error: '失败' }[node.status]}`,
-    `耗时：${(node.elapsedMs / 1000).toFixed(1)} 秒`, node.error, trace?.search === false ? '本轮未联网' : '',
+    `开始时间：${new Date(node.startedAt).toISOString()}`, node.requestId ? `请求标识：${node.requestId}` : '',
+    node.model ? `模型：${node.model}` : '', node.protocol ? `接口协议：${node.protocol}` : '',
+    `实际发送历史消息：${node.historyCount ?? trace?.historyCount ?? 0} 条`,
+    `耗时：${(node.elapsedMs / 1000).toFixed(1)} 秒`, node.error, trace?.search === false ? '本轮直接回答（本轮未联网）' : trace?.search === true ? '本轮联网检索' : '',
+    trace?.reason ? `判断理由：${trace.reason}` : '',
     trace?.entity ? `实体：${trace.entity}` : '', trace ? `历史消息：${trace.historyCount} 条；${trace.official}` : '',
+    ...(trace?.diagnostics.length ? diagnosticMarkdown(trace.diagnostics) : []),
     ...(trace?.queries.map((query) => `- 查询：${query.query} · ${query.error || (query.count === null ? '查询未完成' : `${query.count} 条结果`)}`) ?? []),
     ...(trace?.stages.map((stage, index) => `- ${stage.name}：${(stage.elapsedMs / 1000).toFixed(1)} 秒 · `
       + (index === trace.stages.length - 1 ? { running: '运行中', done: '已完成', stopped: '已停止', error: '失败' }[node.status] : '已完成')) ?? []),
@@ -60,7 +79,7 @@ export function processMarkdown(node: Message) {
       ...pages.map((page) => `| ${page.sourceId ?? ''} | ${cell(page.title)} ${cell(page.url)} | ${cell(page.queries.join('；'))} | `
         + `${cell(page.purpose)} | ${cell(page.status)} | ${page.official ? '是' : ''} | ${cell(page.excerpt)} |`)].join('\n')] : [])].filter(Boolean).join('\n\n');
 }
-export function exportMarkdown(tree: Conversation) {
-  return '# 智能搜索\n\n' + path(tree).map((node) => `## ${node.role === 'user' ? '用户' : '助手'}\n\n${node.text}`
+export function exportMarkdown(tree: Conversation, savedAt = Date.now()) {
+  return `# 智能搜索\n\n保存时间：${new Date(savedAt).toISOString()}\n\n` + path(tree).map((node) => `## ${node.role === 'user' ? '用户' : '助手'}\n\n${node.text}`
     + (node.role === 'assistant' ? `\n\n${processMarkdown(node)}` : '')).join('\n\n');
 }

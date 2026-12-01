@@ -2,7 +2,7 @@ use super::*;
 #[test]
 fn parses_structured_plan_and_rejects_invalid_contract() {
     let plan: Plan =
-        parse_json("```json\n{\"search\":true,\"entity\":null,\"queries\":[\"redis\"]}\n```")
+        parse_json("```json\n{\"search\":true,\"reason\":\"核验资料\",\"entity\":null,\"queries\":[\"redis\"]}\n```")
             .unwrap();
     assert!(plan.search);
     assert!(parse_json::<Plan>("{\"search\":true}").is_err());
@@ -272,4 +272,349 @@ async fn live_centos_docker_search() {
         }),
         "No source from the user's installation queries was read"
     );
+}
+
+fn scripted_model(
+    responses: Vec<String>,
+) -> (
+    crate::model_client::config::ModelProfile,
+    std::thread::JoinHandle<Vec<serde_json::Value>>,
+) {
+    use std::io::{BufRead, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let mut requests = Vec::new();
+        for response in responses {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            let (mut stream, _) = loop {
+                match listener.accept() {
+                    Ok(connection) => break connection,
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(std::time::Instant::now() < deadline, "预期的模型请求未到达");
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    Err(error) => panic!("{error}"),
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                .unwrap();
+            let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+            let mut content_length = 0;
+            loop {
+                let mut line = String::new();
+                assert!(reader.read_line(&mut line).unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                    content_length = value.trim().parse().unwrap();
+                }
+            }
+            let mut body = vec![0; content_length];
+            reader.read_exact(&mut body).unwrap();
+            requests.push(serde_json::from_slice(&body).unwrap());
+            let event = json!({"choices":[{"delta":{"content":response}}]});
+            let body = format!("data: {event}\n\ndata: [DONE]\n\n");
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        }
+        requests
+    });
+    (
+        crate::model_client::config::ModelProfile {
+            base_url,
+            api_key: "test-secret".into(),
+            model: "test".into(),
+            mode: crate::model_client::config::Mode::ChatCompletions,
+        },
+        server,
+    )
+}
+
+fn plan_text(search: bool, queries: Vec<&str>) -> String {
+    json!({"search":search,"reason":"结合本轮输入判断","entity":null,"queries":queries}).to_string()
+}
+
+#[test]
+fn rejects_invalid_plans_and_missing_reasons() {
+    for text in [
+        r#"{"search":true,"entity":null,"queries":["docker"]}"#.to_string(),
+        plan_text(true, vec![]),
+        plan_text(false, vec!["docker"]),
+        plan_text(true, vec![" "]),
+        plan_text(true, vec!["a", "b", "c"]),
+        plan_text(true, vec![&"字".repeat(129)]),
+        json!({"search":false,"reason":" ","entity":null,"queries":[]}).to_string(),
+    ] {
+        assert!(
+            parse_json::<Plan>(&text)
+                .and_then(|plan| plan.validate())
+                .is_err(),
+            "{text}"
+        );
+    }
+    for text in [
+        plan_text(false, vec![]),
+        plan_text(true, vec!["安装 Docker", "container-selinux 下载失败"]),
+    ] {
+        parse_json::<Plan>(&text).unwrap().validate().unwrap();
+    }
+    assert!(parse_json::<Plan>("这个错误是因为软件源失效").is_err());
+}
+
+#[tokio::test]
+async fn planning_retry_corrects_prose_and_preserves_multiturn_context() {
+    let (model, server) = scripted_model(vec![
+        "先执行 yum install test-secret".into(),
+        plan_text(true, vec!["CentOS Docker container-selinux 下载失败"]),
+    ]);
+    let output = Arc::new(Mutex::new(Vec::new()));
+    let events = output.clone();
+    let channel = Channel::new(move |body| {
+        if let tauri::ipc::InvokeResponseBody::Json(body) = body {
+            events.lock().unwrap().push(body);
+        }
+        Ok(())
+    });
+    let mut trace = super::super::trace::Recorder::new(&channel, 2, vec![model.api_key.clone()]);
+    trace.stage("分析问题");
+    let messages = vec![
+        Message {
+            role: "user".into(),
+            content: "CentOS 安装 Docker".into(),
+        },
+        Message {
+            role: "assistant".into(),
+            content: "历史回答 [1]".into(),
+        },
+        Message {
+            role: "user".into(),
+            content: "container-selinux 下载失败".into(),
+        },
+    ];
+    let plan: Plan = model_json(
+        &super::super::build_client().unwrap(),
+        &model,
+        PLAN_SYSTEM,
+        &plan_messages(&messages),
+        Plan::validate,
+        &mut trace,
+    )
+    .await
+    .unwrap();
+    assert!(plan.search);
+    assert!(plan.queries[0].contains("container-selinux"));
+    let requests = server.join().unwrap();
+    let first = &requests[0]["messages"];
+    assert_eq!(first.as_array().unwrap().len(), 2);
+    let input: serde_json::Value =
+        serde_json::from_str(first[1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(input["history"][0]["content"], "CentOS 安装 Docker");
+    assert_eq!(input["history"][1]["role"], "assistant");
+    assert_eq!(input["latestRequest"], "container-selinux 下载失败");
+    assert_eq!(requests[1]["messages"][1], first[1]);
+    assert_eq!(requests[1]["messages"][2]["role"], "assistant");
+    assert!(requests[1]["messages"][3]["content"]
+        .as_str()
+        .unwrap()
+        .contains("上一轮输出未通过校验"));
+    assert_eq!(trace.data.diagnostics[0].attempts.len(), 2);
+    assert_eq!(trace.data.diagnostics[0].attempts[1].result, "校验通过");
+    assert!(!output
+        .lock()
+        .unwrap()
+        .last()
+        .unwrap()
+        .contains("test-secret"));
+}
+
+#[tokio::test]
+async fn invalid_query_contract_is_corrected_and_exhausted_retries_are_recorded() {
+    let (model, server) = scripted_model(vec![
+        plan_text(false, vec!["invalid"]),
+        plan_text(false, vec![]),
+    ]);
+    let channel = Channel::new(|_| Ok(()));
+    let mut trace = super::super::trace::Recorder::new(&channel, 0, vec![]);
+    trace.stage("分析问题");
+    let client = super::super::build_client().unwrap();
+    let plan: Plan = model_json(
+        &client,
+        &model,
+        PLAN_SYSTEM,
+        &[],
+        Plan::validate,
+        &mut trace,
+    )
+    .await
+    .unwrap();
+    assert!(!plan.search);
+    let requests = server.join().unwrap();
+    assert!(requests[1]["messages"][2]["content"]
+        .as_str()
+        .unwrap()
+        .contains("搜索词与检索决定不符"));
+    let (model, server) = scripted_model(vec!["普通回答".into(); 3]);
+    let result: Result<Plan, _> = model_json(
+        &client,
+        &model,
+        PLAN_SYSTEM,
+        &[],
+        Plan::validate,
+        &mut trace,
+    )
+    .await;
+    assert!(result.err().unwrap().contains("结构化数据无效"));
+    assert_eq!(server.join().unwrap().len(), 3);
+    assert_eq!(trace.data.diagnostics.last().unwrap().attempts.len(), 3);
+}
+
+#[test]
+fn answers_require_current_evidence_and_constrain_direct_responses() {
+    let plan: Plan = parse_json(&plan_text(true, vec!["docker"])).unwrap();
+    assert!(answer_system(&plan, &[])
+        .unwrap_err()
+        .contains("没有可用网页正文"));
+    let sources = vec![super::super::Source {
+        id: 1,
+        title: "本轮文档".into(),
+        url: "https://example.com".into(),
+        date: None,
+        official: true,
+        content: "已核验正文".into(),
+    }];
+    let system = answer_system(&plan, &sources).unwrap();
+    assert!(system.contains("已核验正文"));
+    assert!(system.contains("历史引用编号不可复用"));
+    assert!(system.contains("资料不足时说明具体缺口"));
+    let plan: Plan = parse_json(&plan_text(false, vec![])).unwrap();
+    let system = answer_system(&plan, &[]).unwrap();
+    assert!(system.contains("本轮检索决定：直接回答"));
+    assert!(system.contains("不生成来源引用，不声称已联网核验"));
+}
+
+#[tokio::test]
+async fn direct_followup_runs_analysis_and_answer_without_search_sources() {
+    let (model, server) = scripted_model(vec![
+        plan_text(false, vec![]),
+        "这是对已有命令的解释".into(),
+    ]);
+    let directory = std::env::temp_dir().join(format!("toolbox-direct-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let store = rules::Store::open(directory.join("agentic-search.json")).unwrap();
+    let config = Config {
+        model_profile: Some(model),
+        ..Default::default()
+    };
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let output = events.clone();
+    let channel = Channel::new(move |body| {
+        if let tauri::ipc::InvokeResponseBody::Json(body) = body {
+            output
+                .lock()
+                .unwrap()
+                .push(serde_json::from_str::<serde_json::Value>(&body).unwrap());
+        }
+        Ok(())
+    });
+    run(
+        super::super::build_client().unwrap(),
+        Arc::new(Mutex::new(store)),
+        config,
+        RunRequest {
+            request_id: "direct-followup".into(),
+            text: "解释刚才这条命令".into(),
+            history: vec![
+                Message {
+                    role: "user".into(),
+                    content: "安装 Docker".into(),
+                },
+                Message {
+                    role: "assistant".into(),
+                    content: "systemctl start docker [1]".into(),
+                },
+            ],
+        },
+        &channel,
+    )
+    .await
+    .unwrap();
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[1]["messages"].as_array().unwrap().len(), 4);
+    let events = events.lock().unwrap();
+    assert!(!events.iter().any(|event| event["type"] == "sources"));
+    assert!(!events.iter().any(|event| event["stage"] == "搜索网页"));
+    let trace = events
+        .iter()
+        .rev()
+        .find(|event| event["type"] == "trace")
+        .unwrap();
+    assert_eq!(trace["trace"]["search"], false);
+    assert_eq!(trace["trace"]["reason"], "结合本轮输入判断");
+    assert!(events
+        .iter()
+        .any(|event| event["text"] == "这是对已有命令的解释"));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[tokio::test]
+async fn every_turn_replans_installation_errors_and_environment_changes() {
+    let scenarios = [
+        ("CentOS 安装新版 Docker", "CentOS Docker 安装"),
+        (
+            "container-selinux 下载失败",
+            "CentOS Docker container-selinux 下载失败",
+        ),
+        ("换成 Ubuntu 了，如何安装？", "Ubuntu Docker 安装"),
+        ("最新版兼容当前系统吗？", "Ubuntu Docker 最新版 系统兼容性"),
+    ];
+    let (model, server) = scripted_model(
+        scenarios
+            .iter()
+            .map(|(_, query)| plan_text(true, vec![query]))
+            .collect(),
+    );
+    let channel = Channel::new(|_| Ok(()));
+    let mut trace = super::super::trace::Recorder::new(&channel, 0, vec![]);
+    let client = super::super::build_client().unwrap();
+    let mut messages = Vec::new();
+    for (question, query) in scenarios {
+        messages.push(Message {
+            role: "user".into(),
+            content: question.into(),
+        });
+        trace.stage("分析问题");
+        let plan: Plan = model_json(
+            &client,
+            &model,
+            PLAN_SYSTEM,
+            &plan_messages(&messages),
+            Plan::validate,
+            &mut trace,
+        )
+        .await
+        .unwrap();
+        assert!(plan.search);
+        assert_eq!(plan.queries, vec![query]);
+        messages.push(Message {
+            role: "assistant".into(),
+            content: "历史回答不是已核验事实".into(),
+        });
+    }
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), scenarios.len());
+    for (index, ((question, _), request)) in scenarios.iter().zip(&requests).enumerate() {
+        let input: serde_json::Value =
+            serde_json::from_str(request["messages"][1]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(input["latestRequest"], *question);
+        assert_eq!(input["history"].as_array().unwrap().len(), index * 2);
+        let system = request["messages"][0]["content"].as_str().unwrap();
+        assert!(system.contains("每轮重新判断"));
+        assert!(system.contains("安装操作、报错解决、版本兼容"));
+        assert!(system.contains("不是已核验事实"));
+    }
 }

@@ -6,13 +6,33 @@ use tauri::ipc::Channel;
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Trace {
+    pub started_at: Option<String>,
+    pub request_id: Option<String>,
+    pub model: Option<String>,
+    pub protocol: Option<String>,
+    pub diagnostics: Vec<Diagnostic>,
     pub search: Option<bool>,
+    pub reason: Option<String>,
     pub entity: Option<String>,
     pub queries: Vec<Query>,
     pub pages: Vec<Page>,
     pub stages: Vec<Stage>,
     pub official: String,
     pub history_count: usize,
+}
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Diagnostic {
+    pub stage: String,
+    pub attempts: Vec<Attempt>,
+}
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Attempt {
+    pub elapsed_ms: u64,
+    pub result: String,
+    pub parse_error: Option<String>,
+    pub response_text: Option<String>,
 }
 #[derive(Clone, Serialize)]
 pub struct Query {
@@ -61,6 +81,12 @@ impl<'a> Recorder<'a> {
             stage.elapsed_ms = self.started.elapsed().as_millis() as u64;
         }
     }
+    pub fn metadata(&mut self, request_id: String, model: String, protocol: String) {
+        self.data.request_id = Some(request_id);
+        self.data.model = Some(model);
+        self.data.protocol = Some(protocol);
+        self.publish();
+    }
     pub fn stage(&mut self, name: &str) {
         self.finish_stage();
         self.started = Instant::now();
@@ -78,7 +104,20 @@ impl<'a> Recorder<'a> {
             query.query = self.redact(&query.query);
             query.error = query.error.as_ref().map(|error| self.redact(error));
         }
+        data.reason = data.reason.as_ref().map(|reason| self.redact(reason));
         data.entity = data.entity.as_ref().map(|entity| self.redact(entity));
+        data.model = data.model.as_ref().map(|model| self.redact(model));
+        for diagnostic in &mut data.diagnostics {
+            diagnostic.stage = self.redact(&diagnostic.stage);
+            for attempt in &mut diagnostic.attempts {
+                attempt.result = self.redact(&attempt.result);
+                attempt.parse_error = attempt.parse_error.as_ref().map(|value| self.redact(value));
+                attempt.response_text = attempt
+                    .response_text
+                    .as_ref()
+                    .map(|value| self.redact(value));
+            }
+        }
         data.official = self.redact(&data.official);
         for page in &mut data.pages {
             page.url = self.redact(&page.url);
@@ -151,6 +190,21 @@ mod tests {
                 3,
                 vec!["secret-model".into(), "secret-search".into()],
             );
+            recorder.metadata(
+                "request-1".into(),
+                "secret-model".into(),
+                "ChatCompletions".into(),
+            );
+            recorder.data.reason = Some("secret-model 判断 secret-search".into());
+            recorder.data.diagnostics.push(Diagnostic {
+                stage: "分析问题".into(),
+                attempts: vec![Attempt {
+                    elapsed_ms: 10,
+                    result: "解析失败 secret-model".into(),
+                    parse_error: Some("secret-search parse error".into()),
+                    response_text: Some("secret-model response".into()),
+                }],
+            });
             recorder.stage("搜索网页");
             recorder.data.queries.push(Query {
                 query: "secret-model query".into(),
@@ -176,6 +230,12 @@ mod tests {
         assert!(!last.contains("secret-search"));
         let value: serde_json::Value = serde_json::from_str(last).unwrap();
         assert_eq!(value["trace"]["historyCount"], 3);
+        assert_eq!(value["trace"]["requestId"], "request-1");
+        assert_eq!(value["trace"]["reason"], "[REDACTED] 判断 [REDACTED]");
+        assert_eq!(
+            value["trace"]["diagnostics"][0]["attempts"][0]["responseText"],
+            "[REDACTED] response"
+        );
         assert_eq!(value["trace"]["pages"][0]["status"], "读取中");
         assert_eq!(value["trace"]["stages"][0]["name"], "搜索网页");
     }

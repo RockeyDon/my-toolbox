@@ -39,11 +39,20 @@ export function installSearchMock() {
         send({ type: 'progress', stage: '分析问题' });
         const page = { url: 'https://example.com/docs', title: '示例文档', queries: ['示例查询'], status: '读取成功', purpose: '回答取材',
           official: true, excerpt: '示例摘要', sourceId: 1 };
-        send({ type: 'trace', trace: { search: true, entity: '示例', queries: [{ query: '示例查询', count: 1, error: null }], pages: [page],
-          stages: [{ name: '分析问题', elapsedMs: 5 }, { name: '生成回答', elapsedMs: 10 }], official: '已确认官方站点', historyCount: request.history.length } });
-        send({ type: 'sources', sources: [{ id: 1, title: page.title, url: page.url, date: null, official: true, excerpt: page.excerpt }] });
+        const trace = { startedAt: new Date().toISOString(), requestId: request.requestId, model: 'mock-model',
+          protocol: 'chatCompletions', diagnostics: [], search: true, reason: '需要核验本轮问题涉及的外部事实', entity: '示例',
+          queries: [{ query: '示例查询', count: 1, error: null }], pages: [page],
+          stages: [{ name: '分析问题', elapsedMs: 5 }, { name: '生成回答', elapsedMs: 10 }],
+          official: '已确认官方站点', historyCount: request.history.length };
+        const direct = request.text === '解释刚才这条命令';
+        if (direct) {
+          trace.search = false; trace.reason = '只解释已有命令，无需新增外部事实';
+          trace.queries = []; trace.pages = []; trace.official = '';
+        }
+        send({ type: 'trace', trace });
+        if (!direct) send({ type: 'sources', sources: [{ id: 1, title: page.title, url: page.url, date: null, official: true, excerpt: page.excerpt }] });
         if (request.text === 'fail') { setTimeout(() => send({ type: 'error', message: '模拟请求失败' }), 15); return null; }
-        send({ type: 'delta', text: request.text === 'slow' ? '部分回答' : `## 回答：${request.text}\n\n**结论** [1]\n\n|项目|结果|\n|---|---|\n|测试|通过|` });
+        send({ type: 'delta', text: request.text === 'slow' ? '部分回答' : direct ? '这是已有命令的解释' : `## 回答：${request.text}\n\n**结论** [1]\n\n|项目|结果|\n|---|---|\n|测试|通过|` });
         if (request.text !== 'slow') setTimeout(() => { send({ type: 'done' }); send({ type: 'delta', text: '不应出现的迟到事件' }); }, 30);
         return null;
       }

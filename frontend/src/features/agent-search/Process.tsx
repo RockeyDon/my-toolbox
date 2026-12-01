@@ -6,8 +6,13 @@ export function Process({ message, openUrl }: { message: Message; openUrl: (url:
   const pages = trace?.pages ?? message.sources.map((source) => ({ ...source, sourceId: source.id, queries: [], status: '读取成功', purpose: '回答取材' }));
   return <details className="as-process"><summary>搜索过程 · {message.status === 'running' ? message.stage || '等待开始' : statusLabel[message.status]}
     {' · '}{message.sources.length} 个来源{message.status !== 'running' && ` · ${(message.elapsedMs / 1000).toFixed(1)} 秒`}</summary>
-    {trace && <><p>{trace.search === false ? '本轮未联网' : trace.search ? '本轮联网检索' : '正在分析问题'}
+    {trace && <><p>{trace.search === false ? '本轮直接回答（未联网）' : trace.search ? '本轮联网检索' : '正在分析问题'}
       {trace.entity && ` · 实体：${trace.entity}`} · 携带 {trace.historyCount} 条历史消息</p>
+      {trace.reason && <p>判断理由：{trace.reason}</p>}
+      {trace.diagnostics?.map((diagnostic, index) => <details key={index}><summary>{diagnostic.stage} · 请求诊断</summary>
+        {diagnostic.attempts.map((attempt, number) => <div key={number}><p>第 {number + 1} 次 · {(attempt.elapsedMs / 1000).toFixed(1)} 秒 · {attempt.result}</p>
+          {attempt.parseError && <p>{attempt.parseError}</p>}{attempt.responseText && <pre>{attempt.responseText}</pre>}</div>)}
+      </details>)}
       {trace.official && <p>{trace.official}</p>}
       {trace.queries.length > 0 && <ul>{trace.queries.map((query, index) => <li key={index}>{query.query} — {query.error
         || (query.count === null ? statusLabel[message.status] : `${query.count} 条结果`)}</li>)}</ul>}

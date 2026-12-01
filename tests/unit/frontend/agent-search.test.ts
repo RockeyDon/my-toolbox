@@ -45,10 +45,26 @@ describe('智能搜索对话树', () => {
       expect(exportMarkdown(tree)).toContain('部分回答');
     }
   });
+  it('导出运行中元数据与折叠诊断，并标注截断输出', () => {
+    const result = append(emptyConversation(), '问题');
+    const original = result.tree.nodes[result.assistantId]!;
+    result.tree.nodes[result.assistantId] = { ...original, requestId: 'req-1', model: 'model-a',
+      protocol: 'messages', historyCount: 2 };
+    const trace: Trace = { startedAt: '2026-12-01T00:00:00Z', requestId: 'req-1', model: 'model-a',
+      protocol: 'messages', diagnostics: [{ stage: '分析问题', attempts: [{ elapsedMs: 350, result: '解析失败',
+        parseError: 'JSON 无效', responseText: '示例输出\n[模型输出已截断]' }] }], search: null, entity: null,
+      queries: [], pages: [], stages: [], official: '', historyCount: 2 };
+    const running = receive(result.tree, result.assistantId, { type: 'trace', trace });
+    const markdown = exportMarkdown(running, Date.parse('2026-12-01T00:01:00Z'));
+    expect(markdown).toContain('运行中'); expect(markdown).toContain('请求标识：req-1');
+    expect(markdown).toContain('实际发送历史消息：2 条'); expect(markdown).toContain('<details><summary>排查信息</summary>');
+    expect(markdown).toContain('模型输出已截断');
+  });
   it('导出当前分支完整过程，不含其他分支、删除消息或配置', () => {
     const original = answer(emptyConversation(), '原问题');
     const result = append(original, '新问题', '');
-    const trace: Trace = { search: true, entity: '示例', historyCount: 0, official: '已确认', stages: [{ name: '读取资料', elapsedMs: 200 }],
+    const trace: Trace = { startedAt: null, requestId: null, model: null, protocol: null, diagnostics: [],
+      search: true, entity: '示例', historyCount: 0, official: '已确认', stages: [{ name: '读取资料', elapsedMs: 200 }],
       queries: [{ query: '查询', count: 2, error: null }], pages: [{ url: 'https://example.com', title: 'A|B', queries: ['查询'],
         status: '读取成功', purpose: '回答取材', official: true, excerpt: '摘要\n下一行', sourceId: 1 }] };
     const tree = receive(receive(result.tree, result.assistantId, { type: 'trace', trace }), result.assistantId, { type: 'done' });
@@ -57,4 +73,24 @@ describe('智能搜索对话树', () => {
     expect(markdown).toContain('A\\|B'); expect(markdown).toContain('摘要<br>下一行'); expect(markdown).toContain('读取资料');
     expect(markdown).toContain('| 编号 | 网页 | 查询 | 用途 | 状态 | 官方 | 摘要 |\n|---|');
   });
+});
+
+
+it('导出每轮检索判断和成功纠正记录，兼容旧记录', () => {
+  const result = append(emptyConversation(), '解释刚才的命令');
+  const trace: Trace = { startedAt: null, requestId: null, model: null, protocol: null, search: false,
+    reason: '只解释已有命令，无需新增事实', entity: null, queries: [], pages: [], stages: [], official: '', historyCount: 2,
+    diagnostics: [{ stage: '分析问题', attempts: [
+      { elapsedMs: 100, result: '解析或校验失败', parseError: 'JSON 无效', responseText: '普通回答' },
+      { elapsedMs: 100, result: '校验通过', parseError: null, responseText: null },
+    ] }] };
+  const tree = receive(result.tree, result.assistantId, { type: 'trace', trace });
+  const exported = exportMarkdown(tree);
+  expect(exported).toContain('本轮直接回答');
+  expect(exported).toContain('判断理由：只解释已有命令，无需新增事实');
+  expect(exported).toContain('第 2 次：0.1 秒；校验通过');
+  const { reason: _reason, ...legacy } = trace;
+  expect(_reason).toBeTruthy();
+  expect(exportMarkdown(receive(tree, result.assistantId, { type: 'trace', trace: legacy }))).not.toContain('判断理由：');
+  expect(exportMarkdown(receive(tree, result.assistantId, { type: 'trace', trace: { ...trace, search: true } }))).toContain('本轮联网检索');
 });

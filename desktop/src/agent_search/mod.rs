@@ -80,6 +80,7 @@ impl Source {
         }
     }
 }
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Serialize)]
 #[serde(
     tag = "type",

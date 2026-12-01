@@ -43,6 +43,19 @@ test('搜索过程表格、来源跳转、Markdown 和当前分支导出', async
   expect(exported).toContain('示例摘要'); expect(exported).toContain('示例查询'); expect(exported).toContain('## 用户');
 });
 
+test('运行中可导出当前请求和已有回答快照', async ({ page }) => {
+  await page.getByRole('textbox', { name: '输入问题' }).fill('slow');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(assistants(page)).toContainText('部分回答');
+  await page.getByRole('button', { name: '保存对话' }).click();
+  const exported = await page.evaluate(() => (window as unknown as { searchExports: string[] }).searchExports.at(-1));
+  expect(exported).toContain('运行中');
+  expect(exported).toContain('请求标识：');
+  expect(exported).toContain('模型：test');
+  await page.getByRole('button', { name: '停止' }).click();
+  await expect(assistants(page)).toContainText('已停止');
+});
+
 test('多选复制删除、工具切换保留内存', async ({ page }, testInfo) => {
   await send(page, '第一问'); await send(page, '第二问');
   await expect(page.getByRole('button', { name: '多选', exact: true })).toHaveCount(0);
@@ -174,4 +187,24 @@ test('短消息操作栏不折行，历史编辑由短变长可重新撑开', as
   await page.getByRole('button', { name: '发送修改' }).click();
   await expect(users(page).first()).toContainText('这次输入一段更长的内容');
   expect((await users(page).first().boundingBox())!.width).toBeGreaterThan(shortWidth + 120);
+});
+
+
+test('多轮分别展示检索与直接回答的判断理由并导出', async ({ page }) => {
+  await send(page, '安装 Docker');
+  await send(page, '解释刚才这条命令');
+  const processes = page.locator('.as-process');
+  await processes.first().locator('summary').first().click();
+  await expect(processes.first()).toContainText('本轮联网检索');
+  await expect(processes.first()).toContainText('判断理由：需要核验本轮问题涉及的外部事实');
+  await processes.last().locator('summary').first().click();
+  await expect(processes.last()).toContainText('本轮直接回答');
+  await expect(processes.last()).toContainText('判断理由：只解释已有命令，无需新增外部事实');
+  await expect(processes.last()).toContainText('携带 2 条历史消息');
+  await expect(processes.last().locator('tbody tr')).toHaveCount(0);
+  await page.getByRole('button', { name: '保存对话' }).click();
+  const exported = await page.evaluate(() => (window as unknown as { searchExports: string[] }).searchExports.at(-1));
+  expect(exported).toContain('本轮联网检索');
+  expect(exported).toContain('本轮直接回答');
+  expect(exported).toContain('判断理由：只解释已有命令，无需新增外部事实');
 });
