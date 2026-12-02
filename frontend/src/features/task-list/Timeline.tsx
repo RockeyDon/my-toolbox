@@ -1,13 +1,11 @@
+import { Icon } from '../../components/Icon';
+import { IconButton } from '../../components/IconButton';
 import { useState } from 'react';
 import { addDays, dayNumber, shortDate, weekStart } from './dates';
 import { partition, timeline, activity, recentTask } from './selectors';
 import type { Kind, Task } from './types';
 function ActivityIcon({ kind, closed }: { kind: Kind; closed: boolean }) {
-  return <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {closed ? <path d="m4 8 3 3 5-6" /> : kind === 'todo' ? <rect x="3.5" y="3.5" width="9" height="9" rx="2" />
-      : kind === 'ask' ? <path d="M5.5 5.5a2.5 2.5 0 0 1 5 .2c0 1.8-2.5 1.8-2.5 3.3M8 12h.01" /> : <path d="M4 5h8M4 8h8M4 11h6" />}
-  </svg>;
+  return <Icon name={closed ? 'check' : kind} size={12} />;
 }
 export function Timeline({ tasks, now, locate, offset, onOffset }: {
   tasks: Task[]; now: Date; locate: (taskId: string, lineId: string | null) => void; offset: number; onOffset: (offset: number) => void;
@@ -24,8 +22,8 @@ export function Timeline({ tasks, now, locate, offset, onOffset }: {
     return right > left ? { left: `${left}%`, width: `${right - left}%` } : null;
   };
   return <section className="tl-timeline"><div className="tl-timeline-toolbar"><strong>{shortDate(start)} – {shortDate(addDays(end, -1))}</strong>
-    <button className="button" onClick={() => onOffset(offset - 1)} aria-label="上一时间范围">←</button>
-    <button className="button" onClick={() => onOffset(0)}>今天</button><button className="button" onClick={() => onOffset(offset + 1)} aria-label="下一时间范围">→</button>
+    <IconButton icon="chevronLeft" onClick={() => onOffset(offset - 1)} label="上一时间范围" />
+    <button className="button" onClick={() => onOffset(0)}>今天</button><IconButton icon="chevronRight" onClick={() => onOffset(offset + 1)} label="下一时间范围" />
     <button className={`button ${!weekly ? 'primary' : ''}`} onClick={() => { setWeekly(false); onOffset(0); }}>近 3 周</button>
     <button className={`button ${weekly ? 'primary' : ''}`} onClick={() => { setWeekly(true); onOffset(0); }}>近 3 月</button></div>
     <div className="tl-timeline-scroll"><div className="tl-timeline-grid"

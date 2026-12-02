@@ -1,3 +1,5 @@
+import { Icon } from '../../components/Icon';
+import { IconButton } from '../../components/IconButton';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { InlineEdit } from './InlineEdit';
 import { useMenuDismiss } from './useMenuDismiss';
@@ -25,7 +27,7 @@ export function TaskCard({ task, tasks, now, expanded, onToggle, current, mutate
     className={`tl-card ${current ? 'tl-current' : ''} ${fade(task, now)} ${dragging ? 'tl-dragging' : ''} ${drop ? `tl-drop-${drop}` : ''}`} data-task-id={task.id}>
     {current && <span className="tl-now-label">刚才在做</span>}
     <header className="tl-card-header" onContextMenu={(event) => { event.preventDefault(); setMenu(true); }}>
-      {!readonly && <button className="tl-handle" onPointerDown={onDrag} title="拖动排序" aria-label={`拖动排序 ${task.title}`}>⠿</button>}
+      {!readonly && <IconButton icon="grip" compact className="tl-handle" onPointerDown={onDrag} title="拖动排序" label={`拖动排序 ${task.title}`} />}
       <div className="tl-title-slot">{editing && !readonly ? <InlineEdit initial={task.title} label="编辑任务标题"
         onSave={async (title) => !!await mutate({ type: 'rename', taskId: task.id, title })} onClose={() => setEditing(false)} />
         : <button className="tl-task-title" aria-expanded={expanded} title={readonly ? undefined : '双击编辑标题 · F2 编辑'}
@@ -35,8 +37,9 @@ export function TaskCard({ task, tasks, now, expanded, onToggle, current, mutate
           onKeyDown={(event) => { if (event.key === 'F2' && !readonly) { event.preventDefault(); setEditing(true); } }}>{task.title}</button>}</div>
       <div className="tl-stats">{todo.length > 0 && <span>待办 {checked}/{todo.length}</span>}{asks > 0 && <span className="tl-question-stat">疑问 {asks}</span>}</div>
       <span className="tl-age">{readonly ? '已完成' : age(task.touchedAt, now)}</span>
-      <button className="tl-icon-button" aria-label={`任务菜单 ${task.title}`} aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
-      <button className="tl-icon-button" aria-label={`${expanded ? '收起' : '展开'} ${task.title}`} onClick={onToggle}>{expanded ? '⌄' : '›'}</button>
+      <IconButton icon="more" compact label={`任务菜单 ${task.title}`} aria-expanded={menu} onClick={() => setMenu(!menu)} />
+      <IconButton icon="chevronRight" compact className={expanded ? 'is-expanded' : ''} label={`${expanded ? '收起' : '展开'} ${task.title}`}
+        aria-expanded={expanded} onClick={onToggle} />
     </header>
     {menu && <div className="tl-task-actions">
       {!readonly && <>
@@ -54,14 +57,15 @@ export function TaskCard({ task, tasks, now, expanded, onToggle, current, mutate
         const key = `${block.id}-${index}`; const open = folds.has(key) || block.lines.some((line) => line.id === locateLine);
         return <div key={key} className="tl-fold"><button className="tl-fold-toggle" aria-expanded={open} onClick={() => setFolds((value) => {
           const next = new Set(value); if (next.has(key)) next.delete(key); else next.add(key); return next;
-        })}>{open ? '⌄' : '›'} {block.label} · {shortDate(block.lines[0]!.createdAt)} · {block.lines.length} 行</button>
+        })}><Icon name="chevronRight" className={open ? 'is-expanded' : ''} /> {block.label} · {shortDate(block.lines[0]!.createdAt)} · {block.lines.length} 行</button>
           {open && block.lines.map(lineView)}</div>;
       })}
       {task.lines.length > 0 && <button className="tl-text-button tl-expand-all" onClick={() => setAll(!all)}>{all ? '压缩显示' : '全部展开'}</button>}
       {!readonly && <Composer placeholder="写一句，Enter 保存 · Shift+Enter 换行" label={`写入 ${task.title}`} onSubmit={(text) => onWrite(task.id, text)} />}
       <footer className="tl-card-footer"><div className="tl-wait-tags">{waiting(task).map((wait) => <button key={wait.name} className="tl-wait-tag"
         onClick={() => onPerson(wait.name)}>等 {wait.name}</button>)}</div>
-        {!readonly && <><button className="tl-text-button" onClick={onWait}>在等谁</button><button className="tl-text-button" onClick={onComplete}>✓ 完成</button></>}
+        {!readonly && <><button className="tl-text-button" onClick={onWait}>在等谁</button>
+          <button className="tl-text-button" onClick={onComplete}><Icon name="check" /> 完成</button></>}
         {readonly && <button className="tl-text-button" onClick={() => void mutate({ type: 'restore', taskId: task.id })}>恢复任务</button>}
       </footer>
     </div>}

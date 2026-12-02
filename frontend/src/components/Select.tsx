@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import './Select.css';
 
@@ -72,15 +73,14 @@ export function Select<T extends string>({ label, value, options, onChange, disa
       aria-expanded={open} aria-controls={open ? id : undefined} aria-activedescendant={open ? `${id}-${active}` : undefined} disabled={disabled}
       onClick={() => (open ? setOpen(false) : show())} onKeyDown={keydown}>
       <span>{triggerText ?? current?.label ?? ''}</span>
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <Icon name="chevronDown" size={12} />
     </button>
     {open && <ul ref={list} id={id} role="listbox" aria-label={label} className="select-list" style={style}>
       {options.map((option, index) => <li key={option.value} id={`${id}-${index}`} role="option" aria-selected={option.value === value}
         className={index === active ? 'active' : undefined} onPointerEnter={() => setActive(index)} onPointerDown={(event) => event.preventDefault()}
         onClick={() => choose(index)}>
         <span>{option.label}</span>
-        {option.value === value && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
-          <path d="M5 12.5 10 17 19 7" /></svg>}
+        {option.value === value && <Icon name="check" />}
       </li>)}
     </ul>}
   </>;

@@ -9,9 +9,9 @@ async function open(page: Page) {
 }
 
 async function addModel(page: Page, name: string, mode = 'ChatCompletions') {
-  const list = page.getByRole('dialog', { name: '配置模型' });
+  const list = page.getByRole('dialog', { name: '设置', exact: true });
   if (await list.getByRole('button', { name: '添加模型' }).isVisible()) await list.getByRole('button', { name: '添加模型' }).click();
-  const dialog = page.getByRole('dialog', { name: /^配置模型/ });
+  const dialog = list;
   await dialog.getByLabel('名称').fill(name);
   await dialog.getByLabel('BASE_URL').fill('https://api.example.com/v1');
   await dialog.getByLabel('API Key', { exact: true }).fill('sk-test');
@@ -19,7 +19,7 @@ async function addModel(page: Page, name: string, mode = 'ChatCompletions') {
   await dialog.getByRole('combobox', { name: '模式' }).click();
   await page.getByRole('option', { name: mode }).click();
   await expect(dialog.getByRole('combobox', { name: '模式' })).toHaveText(mode);
-  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await dialog.getByRole('button', { name: '完成编辑', exact: true }).click();
   await expect(list.getByText(name, { exact: true })).toBeVisible();
 }
 
@@ -27,8 +27,8 @@ test('run is disabled until a model is configured and USER is filled', async ({ 
   await open(page);
   const run = page.getByRole('button', { name: '运行' });
   await expect(run).toBeDisabled();
-  await page.getByRole('button', { name: '配置模型' }).click();
-  const dialog = page.getByRole('dialog', { name: /^配置模型/ });
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   const key = dialog.getByLabel('API Key', { exact: true });
   await expect(key).toHaveAttribute('type', 'password');
   await dialog.getByRole('button', { name: '显示 API Key' }).click();
@@ -37,12 +37,12 @@ test('run is disabled until a model is configured and USER is filled', async ({ 
   await expect(key).toHaveAttribute('type', 'password');
   await addModel(page, '模型 A');
   await addModel(page, '模型 B', 'Messages');
-  const list = page.getByRole('dialog', { name: '配置模型' });
+  const list = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(list.getByRole('radio', { name: /模型 A/ })).toBeChecked();
   await list.getByText('模型 B', { exact: true }).click();
   await expect(list.getByRole('radio', { name: /模型 B/ })).toBeChecked();
   await expect(list.getByRole('radio', { name: /模型 A/ })).not.toBeChecked();
-  await list.getByRole('button', { name: '完成' }).click();
+  await list.getByRole('button', { name: '保存', exact: true }).click();
   await expect(run).toBeDisabled();
   await page.getByRole('textbox', { name: 'USER' }).fill('你好');
   await expect(run).toBeEnabled();
@@ -52,9 +52,9 @@ test('run is disabled until a model is configured and USER is filled', async ({ 
 
 test('streams the answer into ASSISTANT and shows timings', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: '配置模型' }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   await addModel(page, '模型 A', 'Responses');
-  await page.getByRole('dialog', { name: '配置模型' }).getByRole('button', { name: '完成' }).click();
+  await page.getByRole('button', { name: '保存', exact: true }).click();
   await page.getByRole('textbox', { name: 'SYSTEM' }).fill('你是助手');
   await page.getByRole('textbox', { name: 'USER' }).fill('打个招呼');
   await page.getByRole('button', { name: '运行' }).click();
@@ -67,12 +67,14 @@ test('streams the answer into ASSISTANT and shows timings', async ({ page }) => 
 
 test('stop keeps partial output and errors are shown', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: '配置模型' }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   await addModel(page, '模型 A');
-  await page.getByRole('dialog', { name: '配置模型' }).getByRole('button', { name: '完成' }).click();
+  await page.getByRole('button', { name: '保存', exact: true }).click();
   await page.getByRole('textbox', { name: 'USER' }).fill('slow');
+  await expect(page.getByRole('button', { name: '运行' })).toHaveCSS('width', '64px');
   await page.getByRole('button', { name: '运行' }).click();
   await expect(page.getByRole('log', { name: 'ASSISTANT' })).toContainText('部分');
+  await expect(page.getByRole('button', { name: '停止' })).toHaveCSS('width', '64px');
   await page.getByRole('button', { name: '停止' }).click();
   await expect(page.getByLabel('耗时')).toHaveText('已停止0.12s→0.90s');
   await expect(page.getByRole('log', { name: 'ASSISTANT' })).toContainText('部分');
@@ -83,8 +85,8 @@ test('stop keeps partial output and errors are shown', async ({ page }) => {
 
 test('mode dropdown uses the product select and supports keyboard', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: '配置模型' }).click();
-  const dialog = page.getByRole('dialog', { name: /^配置模型/ });
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   const mode = dialog.getByRole('combobox', { name: '模式' });
   await expect(dialog.locator('select')).toHaveCount(0);
   await mode.click();

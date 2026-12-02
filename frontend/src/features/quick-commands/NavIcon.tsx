@@ -1,3 +1,5 @@
+import { Icon } from '../../components/Icon';
+
 export function NavIcon() {
-  return <>&gt;_</>;
+  return <Icon name="terminal" size={18} />;
 }

@@ -6,7 +6,7 @@ export function useMenuDismiss<T extends HTMLElement = HTMLElement>(open: boolea
     if (!open) return;
     const pointer = (event: PointerEvent) => {
       const target = event.target as HTMLElement;
-      if (!root.current?.contains(target) || !target.closest('.tl-task-actions,.tl-line-actions,.tl-icon-button')) close();
+      if (!root.current?.contains(target) || !target.closest('.tl-task-actions,.tl-line-actions,.ui-icon-button')) close();
     };
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); close(); } };
     document.addEventListener('pointerdown', pointer); document.addEventListener('keydown', key);

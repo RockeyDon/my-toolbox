@@ -1,19 +1,19 @@
+import { IconButton } from '../../components/IconButton';
 import { useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { SettingsButton } from '../../components/SettingsButton';
+import { useConfigStore } from '../../components/settings/config-store';
 import * as api from './api';
 import { append, deleteMessages, emptyConversation, exportMarkdown, history, path, receive, switchBranch } from './conversation';
 import { Process } from './Process';
-import { Settings } from './Settings';
-import { Icon } from './Icon';
+import { Icon } from '../../components/Icon';
 import { useMarquee } from './useMarquee';
-import type { Config, Conversation, Message } from './types';
+import type { Conversation, Message } from './types';
 import './agent-search.css';
 
 export function AgentSearch({ active = true }: { active?: boolean }) {
   const [tree, setTree] = useState(emptyConversation); const treeRef = useRef(tree);
-  const [config, setConfig] = useState<Config | null>(null); const [settings, setSettings] = useState(false);
+  const { config, error: configError } = useConfigStore(api.configStore);
   const [draft, setDraft] = useState(''); const [editing, setEditing] = useState<string | null>(null); const [editText, setEditText] = useState('');
   const [editWidth, setEditWidth] = useState(0);
   const [running, setRunning] = useState(false); const requestId = useRef<string | null>(null);
@@ -23,8 +23,6 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
   const clearSelection = () => { setSelecting(false); setSelected(new Set()); };
   const marquee = useMarquee(chat, active && !running && editing === null, (ids) => { setSelected(ids); setSelecting(ids.size > 0); }, clearSelection);
   const update = (next: Conversation) => { treeRef.current = next; setTree(next); };
-  useEffect(() => { let mounted = true; void api.loadConfig().then((value) => { if (mounted) setConfig(value); })
-    .catch((failure: unknown) => { if (mounted) setError(String(failure)); }); return () => { mounted = false; }; }, []);
   useEffect(() => { if (following.current && active) chat.current?.scrollTo({ top: chat.current.scrollHeight }); }, [tree, active]);
   useEffect(() => { if (!active) return; const keydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') { setSelecting(false); setSelected(new Set()); setEditing(null); }
@@ -77,19 +75,18 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
     if (siblings.length < 2) return null;
     const index = siblings.indexOf(message.id);
     return <nav className="as-branch" aria-label="对话分支">
-      <button disabled={running || editing !== null || index === 0} aria-label="上一个分支" onClick={() => change(siblings[index - 1]!)}>‹</button>
+      <IconButton icon="chevronLeft" compact disabled={running || editing !== null || index === 0} label="上一个分支" onClick={() => change(siblings[index - 1]!)} />
       <span>{index + 1} / {siblings.length}</span>
-      <button disabled={running || editing !== null || index === siblings.length - 1} aria-label="下一个分支" onClick={() => change(siblings[index + 1]!)}>›</button>
+      <IconButton icon="chevronRight" compact disabled={running || editing !== null || index === siblings.length - 1} label="下一个分支" onClick={() => change(siblings[index + 1]!)} />
     </nav>;
     function change(id: string) { update(switchBranch(treeRef.current, message.parentId, id)); setSelected(new Set()); setSelecting(false); }
   };
   return <main className="workspace agent-search">
     <header className="as-header"><h1>智能搜索</h1><div className="as-actions">
-      <button className="as-icon-button" title="开始新对话" aria-label="开始新对话" disabled={running || (visible.length === 0 && !draft)}
-        onClick={startNewConversation}><Icon name="plus" /></button>
-      <button className="as-icon-button" title="保存对话" aria-label="保存对话" disabled={visible.length === 0}
-        onClick={() => void report(() => api.exportFile(exportMarkdown(treeRef.current)))}><Icon name="save" /></button>
-      <SettingsButton disabled={running || !config} label="搜索设置" onClick={() => setSettings(true)} />
+      <IconButton icon="plus" className="as-icon-button" title="开始新对话" label="开始新对话" disabled={running || (visible.length === 0 && !draft)}
+        onClick={startNewConversation} />
+      <IconButton icon="export" className="as-icon-button" title="导出对话" label="导出对话" disabled={visible.length === 0}
+        onClick={() => void report(() => api.exportFile(exportMarkdown(treeRef.current)))} />
     </div></header>
     {error && <div className="as-banner error-message" role="alert">{error}</div>}{notice && <div className="as-toast" role="status"><Icon name="check" />{notice}</div>}
     <div className={`as-chat ${marquee.box ? 'is-dragging' : ''}`} ref={chat} onPointerDown={marquee.onPointerDown}
@@ -108,9 +105,9 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
           {editing === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(editText, message.id); }}>
             <div className="as-edit-field"><span aria-hidden="true">{editText || ' '}{'\u200b'}</span>
               <textarea className="as-editor" aria-label="修改消息" value={editText} onChange={(event) => setEditText(event.target.value)} autoFocus /></div>
-            <div className="as-edit-actions"><button type="button" className="as-icon-button as-edit-cancel" title="取消修改" aria-label="取消修改"
-              onClick={() => setEditing(null)}><Icon name="close" /></button>
-              <button className="as-icon-button as-edit-confirm" title="发送修改" aria-label="发送修改" disabled={!editText.trim()}><Icon name="check" /></button></div></form>
+            <div className="as-edit-actions"><IconButton icon="close" compact type="button" className="as-icon-button as-edit-cancel" title="取消修改" label="取消修改"
+              onClick={() => setEditing(null)} />
+              <IconButton icon="check" compact type="submit" className="as-edit-confirm" title="发送修改" label="发送修改" disabled={!editText.trim()} /></div></form>
             : message.role === 'user' ? <div className="as-user-text">{message.text}</div> : <div className="as-markdown">
               <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']} components={{ a: ({ href, children }) =>
                 <button className="as-link" onClick={() => { if (href && /^https?:\/\//i.test(href)) openUrl(href); }}>{children}</button> }}>{message.text}</Markdown>
@@ -123,13 +120,13 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
             </div>}
           {message.error && <p className="error-message" role="alert">{message.error}</p>}
           {!selecting && editing !== message.id && <div className="as-message-tools">
-            <button disabled={!message.text} onClick={() => copy(message.text)}>复制</button>
-            {message.role === 'user' && <button disabled={running || editing !== null} onClick={(event) => {
+            <IconButton icon="copy" compact label="复制" disabled={!message.text} onClick={() => copy(message.text)} />
+            {message.role === 'user' && <IconButton icon="edit" compact label="修改" disabled={running || editing !== null} onClick={(event) => {
               setEditWidth(event.currentTarget.closest('article')!.getBoundingClientRect().width);
-              setEditing(message.id); setEditText(message.text); }}>修改</button>}
-            <button disabled={running || editing !== null} onClick={() => remove(new Set([message.id]))}>删除</button>
-            <button className="as-hover-select" aria-label="选择消息" title="选择消息，也可从空白处拖框多选" disabled={running || editing !== null}
-              onClick={() => { setSelecting(true); setSelected(new Set([message.id])); anchor.current = message.id; }}><Icon name="select" /></button>
+              setEditing(message.id); setEditText(message.text); }} />}
+            <IconButton icon="trash" compact danger label="删除" disabled={running || editing !== null} onClick={() => remove(new Set([message.id]))} />
+            <IconButton icon="select" compact className="as-hover-select" label="选择消息" title="选择消息，也可从空白处拖框多选" disabled={running || editing !== null}
+              onClick={() => { setSelecting(true); setSelected(new Set([message.id])); anchor.current = message.id; }} />
           </div>}
         </article>}
       </div>)}
@@ -144,9 +141,9 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
         onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
           event.preventDefault(); if (!running && !editing) void send(draft); } }} />
       <div className="as-send-row"><small>{!config?.modelProfile ? '请先配置模型' : 'Enter 发送 · Shift+Enter 换行'}</small>
-        {running ? <button type="button" className="button primary" onClick={() => void report(() => api.stop(requestId.current!))}>停止</button>
-          : <button className="as-send-button" title="发送" aria-label="发送" disabled={!config?.modelProfile || !draft.trim() || editing !== null}><Icon name="send" /></button>}</div>
+        {running ? <IconButton icon="stop" primary label="停止" onClick={() => void report(() => api.stop(requestId.current!))} />
+          : <IconButton icon="send" primary type="submit" title="发送" label="发送" disabled={!config?.modelProfile || !draft.trim() || editing !== null} />}</div>
     </form>
-    {settings && config && <Settings config={config} onSave={setConfig} onClose={() => setSettings(false)} />}
+    {configError && <p className="error-message" role="alert">{configError}</p>}
   </main>;
 }

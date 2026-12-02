@@ -1,3 +1,5 @@
+import { Icon } from '../../components/Icon';
+import { IconButton } from '../../components/IconButton';
 import { useEffect, useState } from 'react';
 import { Select } from '../../components/Select';
 import { InlineEdit } from './InlineEdit';
@@ -38,7 +40,7 @@ export function TaskLine({ line, task, tasks, mutate, stopped, onWait, selected,
       <button className={`tl-marker ${checked ? 'checked' : ''}`} onClick={iconClick} disabled={readOnly && line.kind !== 'note'}
         role={line.kind === 'todo' ? 'checkbox' : undefined} aria-checked={line.kind === 'todo' ? checked : undefined}
         aria-label={line.kind === 'todo' ? `${checked ? '取消' : ''}勾选 ${line.text}` : line.kind === 'ask' ? `回答 ${line.text}` : '展开记录'}>
-        {line.kind === 'todo' ? checked ? '✓' : '□' : line.kind === 'ask' ? answered ? '◉' : '?' : '≡'}
+        <Icon name={checked || answered ? 'check' : line.kind} />
       </button>
       <div className="tl-line-text" tabIndex={readOnly ? undefined : 0} title={readOnly ? undefined : '双击编辑 · F2 编辑'}
         onKeyDown={(event) => { if (event.key === 'F2' && !readOnly) { event.preventDefault(); setMode('edit'); } }}
@@ -49,8 +51,8 @@ export function TaskLine({ line, task, tasks, mutate, stopped, onWait, selected,
         {line.text.includes('\n') && <button className="tl-text-button tl-line-count" onClick={() => setFull(!full)}>{full ? '收起' : `${line.text.split('\n').length} 行`}</button>}
         {answered && <span className="tl-answer"> → {line.answer}</span>}{stopped && <span className="tl-here">停在这</span>}</>}
       </div><time className="tl-date">{shortDate(line.createdAt)}</time>
-      {!readOnly && <button className="tl-icon-button tl-line-menu" aria-label={`行菜单 ${line.text}`} aria-expanded={menu}
-        onClick={() => { setMenu(!menu); onSelect(); }}>⋯</button>}
+      {!readOnly && <IconButton icon="more" compact className="tl-line-menu" label={`行菜单 ${line.text}`} aria-expanded={menu}
+        onClick={() => { setMenu(!menu); onSelect(); }} />}
     </div>
     {menu && !readOnly && <div className="tl-line-actions" role="group" aria-label="行操作">
       {(['todo', 'note', 'ask'] as const).map((kind) => <button key={kind} className="tl-text-button" onClick={() => void action(kind)}>改为{labels[kind]}</button>)}

@@ -1,3 +1,4 @@
+import { IconButton } from '../../components/IconButton';
 import { useState, type KeyboardEvent } from 'react';
 import { useImeGuard } from './useImeGuard';
 export function Composer({ placeholder, onSubmit, initial = '', label, onCancel }: {
@@ -17,7 +18,7 @@ export function Composer({ placeholder, onSubmit, initial = '', label, onCancel 
   return <form className="tl-composer" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     <textarea aria-label={label ?? placeholder} value={text} placeholder={placeholder} rows={text.includes('\n') ? 3 : 1} disabled={busy}
       onChange={(event) => setText(event.target.value)} onCompositionStart={ime.onCompositionStart} onCompositionEnd={ime.onCompositionEnd} onKeyDown={key} />
-    <button type="submit" className="tl-icon-button" aria-label="保存输入" disabled={busy || !text.trim()}>{busy ? '…' : '↵'}</button>
-    {onCancel && <button type="button" className="tl-icon-button" aria-label="取消输入" onClick={onCancel}>×</button>}
+    <IconButton type="submit" icon="plus" compact label="保存输入" busy={busy} disabled={!text.trim()} />
+    {onCancel && <IconButton icon="close" compact label="取消输入" onClick={onCancel} />}
   </form>;
 }

@@ -1,3 +1,5 @@
+import { Icon } from '../../components/Icon';
+import { IconButton } from '../../components/IconButton';
 import { useEffect, useRef, useState } from 'react';
 import { Select } from '../../components/Select';
 import * as api from './api';
@@ -59,7 +61,7 @@ export function QuickCapture({ tasks, onSaved, notify }: {
           「{target === '__new__' ? title : activeTasks.find((task) => task.id === target)?.title ?? '任务已不可用'}」</span>}
       </div>
       <span className="tl-capture-count">{capture.result.lines.length} 行{capture.result.waiting.length > 0 ? ` · 等 ${capture.result.waiting.join('、')}` : ''}</span>
-      <div className="tl-preview-lines">{capture.result.lines.map((line, index) => <p key={index}>{({ todo: '□', note: '≡', ask: '?' })[line.kind]} {line.text}</p>)}</div>
+      <div className="tl-preview-lines">{capture.result.lines.map((line, index) => <p key={index}><Icon name={line.kind} /> {line.text}</p>)}</div>
       <div className="tl-capture-actions">
         <button className="button primary" disabled={saving || editingTitle} onClick={() => void confirm()}>确认</button>
         {target !== '__new__' && <button className="tl-text-button" disabled={saving || editingTitle}
@@ -78,7 +80,7 @@ export function QuickCapture({ tasks, onSaved, notify }: {
           if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (capture) void confirm(); else void submit(); }
           if (event.key === 'Escape') { event.stopPropagation(); cancel(); }
         }} />
-      <button className="button" disabled={busy || saving || !text.trim() || !!capture}>{busy ? '识别中…' : '发送 ↵'}</button>
+      <IconButton type="submit" icon="plus" label="识别记录" title={busy ? '识别中…' : '识别记录（Enter）'} busy={busy} disabled={saving || !text.trim() || !!capture} />
     </form>
   </div>;
 }

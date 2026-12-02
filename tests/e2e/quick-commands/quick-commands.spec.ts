@@ -107,6 +107,23 @@ test('command editing, keyboard sorting and output tabs fit the minimum window',
   await command.click();
   await expect(page.getByRole('tab', { name: /终端 1/ })).toBeVisible();
   await expect(page.getByLabel('命令输出', { exact: true })).toContainText('模拟输出：检查仓库');
+  for (const name of ['编辑命令 检查仓库', '删除命令 检查仓库', '复制输出', '清空输出']) {
+    const action = page.getByRole('button', { name, exact: true });
+    await expect(action).toHaveText('');
+    await expect(action).toHaveCSS('width', '28px');
+    await expect(action).toHaveCSS('height', '28px');
+    await expect(action).toHaveCSS('border-top-width', '0px');
+  }
+  for (const name of ['编辑命令 检查仓库', '删除命令 检查仓库']) {
+    const action = page.getByRole('button', { name, exact: true });
+    const idleColor = await action.evaluate((element) => getComputedStyle(element).color);
+    await action.hover();
+    await expect(action).not.toHaveCSS('color', idleColor);
+    await page.mouse.move(0, 0);
+    await expect(action).toHaveCSS('color', idleColor);
+  }
+  await page.getByRole('button', { name: '清空输出' }).click();
+  await expect(page.getByLabel('命令输出', { exact: true })).toBeEmpty();
   await page.getByRole('button', { name: '新建输出标签' }).click();
   await expect(page.getByRole('tab', { name: /终端 2/ })).toBeVisible();
   await expect(page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollHeight <= innerHeight])).resolves.toEqual([true, true]);

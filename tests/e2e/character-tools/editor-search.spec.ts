@@ -29,8 +29,10 @@ test('search has icon controls and a fixed second replacement row at minimum win
       expect(current!.x - previous!.x - previous!.width).toBeCloseTo(4, 1);
     }
   }
-  await expect(panel.locator('[name=prev]')).toHaveText('↑');
-  await expect(panel.locator('[name=next]')).toHaveText('↓');
+  for (const name of ['prev', 'next']) {
+    await expect(panel.locator(`[name=${name}]`)).toHaveText('');
+    await expect(panel.locator(`[name=${name}] svg`)).toHaveAttribute('stroke-width', '1.8');
+  }
   await expect(panel.locator('[name=select]')).toHaveCount(0);
   for (const label of ['大小写敏感', '整词匹配', '正则表达式']) {
     const option = panel.getByRole('button', { name: label, exact: true });

@@ -1,22 +1,34 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../components/Modal';
 import { ModelFields } from '../../components/model-config/ModelFields';
 import { emptyProfile, type ModelProfile } from '../../components/model-config/types';
+import { validateModelProfile } from '../../components/model-config/validate';
+import type { SettingsContentProps } from '../../components/settings/types';
+import { useSettingsSection } from '../../components/settings/useSettingsSection';
 import * as api from './api';
-export function ModelSettings({ onClose }: { onClose: () => void }) {
-  const [model, setModel] = useState<ModelProfile>(emptyProfile); const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { let current = true; void api.loadConfig().then((config) => {
-    if (current) { setModel(config.modelProfile ?? emptyProfile()); setLoading(false); }
-  }).catch((e: unknown) => { if (current) setError(String(e)); }); return () => { current = false; }; }, []);
-  const save = async () => { setBusy(true); setError(''); try { await api.saveConfig({ version: 1, modelProfile: model }); onClose(); }
-    catch (e) { setError(String(e)); } finally { setBusy(false); } };
-  return <Modal title="任务清单 · 模型设置" onCancel={() => { if (!busy) onClose(); }} className="tl-dialog">
-    <form onSubmit={(event) => { event.preventDefault(); void save(); }}><div className="tl-model-fields">
-      <ModelFields value={model} disabled={busy || loading} onChange={(patch) => setModel((current) => ({ ...current, ...patch }))} />
-    </div>{error && <p role="alert" className="error-message">{error}</p>}
-      <div className="dialog-actions"><button type="button" className="button" onClick={onClose} disabled={busy}>取消</button>
-        <button className="button primary" disabled={loading || busy}>{busy ? '保存中…' : '保存'}</button></div>
-    </form>
-  </Modal>;
+
+export function ModelSettings({ disabled, onChange }: SettingsContentProps) {
+  const [model, setModel] = useState<ModelProfile>(emptyProfile);
+  const [saved, setSaved] = useState<api.Config | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let current = true;
+    void api.loadConfig().then((config) => {
+      if (current) { setModel(config.modelProfile ?? emptyProfile()); setSaved(config); setLoading(false); }
+    }).catch((failure: unknown) => { if (current) { setError(String(failure)); setLoading(false); } });
+    return () => { current = false; };
+  }, [attempt]);
+  useSettingsSection(onChange, saved ? {
+    dirty: JSON.stringify(model) !== JSON.stringify(saved.modelProfile ?? emptyProfile()),
+    prepare: () => {
+      validateModelProfile(model);
+      return async () => { const result = await api.saveConfig({ ...saved, modelProfile: model }); setSaved(result); setModel(result.modelProfile ?? emptyProfile()); };
+    },
+  } : null);
+  return <div className="settings-content"><div className="settings-scroll"><div className="tl-model-fields">
+    <ModelFields value={model} disabled={disabled || !saved} onChange={(patch) => setModel((current) => ({ ...current, ...patch }))} />
+  </div>{loading && <p role="status">加载中…</p>}{error && <p role="alert" className="error-message">{error}</p>}
+    {!saved && !loading && <button type="button" className="button" onClick={() => { setLoading(true); setError(''); setAttempt(attempt + 1); }}>重试</button>}
+  </div></div>;
 }

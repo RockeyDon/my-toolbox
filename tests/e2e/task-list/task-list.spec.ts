@@ -48,11 +48,13 @@ test('等待中的识别不会覆盖后来编辑的原文', async ({ page }) => 
 });
 
 test('随手写只在确认后写入，取消和失败保留输入', async ({ page }) => {
-  const input = page.getByRole('textbox', { name: '随手写', exact: true }); await input.fill('随手记的一句话'); await input.press('Enter');
-  await expect(page.getByRole('combobox', { name: '随手写目标任务' })).toHaveText('整理文档');
+  const input = page.getByRole('textbox', { name: '随手写', exact: true }); await input.fill('随手记的一句话');
+  await page.getByRole('button', { name: '识别记录', exact: true }).click();
+  await expect(page.locator('.tl-capture-title')).toHaveText('「整理文档」');
+  await expect(card(page, 'b').getByText('随手记的一句话', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '取消', exact: true }).click(); await expect(input).toHaveValue('随手记的一句话');
-  await input.press('Enter'); await page.getByRole('combobox', { name: '随手写目标任务' }).click();
-  await page.getByRole('option', { name: '发布工具箱', exact: true }).click(); await page.getByRole('button', { name: '确认写入' }).click();
+  await input.press('Enter'); await page.getByRole('combobox', { name: '换任务' }).click();
+  await page.getByRole('option', { name: '发布工具箱', exact: true }).click(); await page.getByRole('button', { name: '确认', exact: true }).click();
   await expect(input).toHaveValue(''); await expect(card(page, 'a').getByText('随手记的一句话', { exact: true })).toBeVisible();
   await flag(page, 'failRecognition'); await input.fill('失败后保留'); await input.press('Enter');
   await expect(page.getByRole('alert')).toContainText('识别失败'); await expect(input).toHaveValue('失败后保留');
@@ -70,7 +72,7 @@ test('添加等待和记回音共用任务，回音不调用模型', async ({ pa
 });
 
 test('完成确认、只读归档与撤销', async ({ page }) => {
-  await expand(page, 'a'); await card(page, 'a').getByRole('button', { name: '✓ 完成', exact: true }).click();
+  await expand(page, 'a'); await card(page, 'a').getByRole('button', { name: '完成', exact: true }).click();
   await page.getByRole('dialog', { name: '完成任务' }).getByRole('button', { name: '仍然完成' }).click();
   await page.getByRole('button', { name: /已完成.*本周/ }).click(); await expand(page, 'a');
   await expect(card(page, 'a').getByText(/内容只读/)).toBeVisible(); await expect(card(page, 'a').getByRole('textbox')).toHaveCount(0);

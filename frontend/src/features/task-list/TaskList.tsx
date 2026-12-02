@@ -1,4 +1,5 @@
-import { SettingsButton } from '../../components/SettingsButton';
+import { Icon } from '../../components/Icon';
+import { IconButton } from '../../components/IconButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { Composer } from './Composer';
@@ -7,7 +8,6 @@ import { WaitingPanel } from './WaitingPanel';
 import { QuickCapture } from './QuickCapture';
 import { SearchPalette } from './SearchPalette';
 import { Timeline } from './Timeline';
-import { ModelSettings } from './ModelSettings';
 import { useTaskDrag } from './useTaskDrag';
 import { partition, recentTask, summary, waiting } from './selectors';
 import * as api from './api';
@@ -20,7 +20,7 @@ export function TaskList({ active = true }: { active?: boolean }) {
   const [view, setView] = useState<'list' | 'timeline'>('list'); const [now, setNow] = useState(() => new Date());
   const [expanded, setExpanded] = useState<Set<string>>(new Set()); const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [sunkOpen, setSunkOpen] = useState(false); const [doneOpen, setDoneOpen] = useState(false);
-  const [settings, setSettings] = useState(false); const [searchOpen, setSearchOpen] = useState(false); const [creating, setCreating] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false); const [creating, setCreating] = useState(false);
   const [editingWaiting, setEditingWaiting] = useState<string | null>(null); const [complete, setComplete] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null); const [offset, setOffset] = useState(0);
   const [location, setLocation] = useState<{ taskId: string; lineId: string | null; key: number } | null>(null);
@@ -96,18 +96,17 @@ export function TaskList({ active = true }: { active?: boolean }) {
     if (!active) return;
     const key = (event: KeyboardEvent) => {
       if (event.isComposing || !(event.metaKey || event.ctrlKey)) return;
-      if (settings || searchOpen || editingWaiting || complete) return;
+      if (searchOpen || editingWaiting || complete) return;
       const input = (event.target as HTMLElement).closest('input,textarea,[contenteditable=true]');
       if (event.key.toLowerCase() === 'f') { event.preventDefault(); openSearch(); }
       else if (event.key.toLowerCase() === 'n' && !input) { event.preventDefault(); setView('list'); setCreating(true); }
-      else if (event.key === ',') { event.preventDefault(); setSettings(true); }
       else if (!input && !event.shiftKey && (event.key === '1' || event.key === '2')) { event.preventDefault(); setView(event.key === '1' ? 'list' : 'timeline'); }
       else if (!input && view === 'timeline' && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
         event.preventDefault(); setOffset((old) => old + (event.key === 'ArrowLeft' ? -1 : 1)); }
       else if (!input && event.shiftKey && event.key === 'Enter' && current) { event.preventDefault(); requestComplete(current); }
     };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
-  }, [active, settings, searchOpen, editingWaiting, complete, view, current, openSearch, requestComplete]);
+  }, [active, searchOpen, editingWaiting, complete, view, current, openSearch, requestComplete]);
   const { drag, slot, start: startDrag } = useTaskDrag(active && view === 'list', list, (source, target) => {
     const ids = groups.active.map((task) => task.id).filter((id) => id !== source);
     const index = ids.indexOf(target.id); if (index < 0) return;
@@ -135,11 +134,11 @@ export function TaskList({ active = true }: { active?: boolean }) {
   return <section ref={root} className="workspace task-list" aria-label="任务清单" data-active={active}>
     <header className="tl-heading"><div><h1>{view === 'list' ? '清单' : '时间轴'}</h1><p>{now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })}
       {' · '}浮在上面 {groups.floating.length} · 沉底 {groups.sunk.length}</p></div>
-      <div className="tl-heading-actions"><button className="button" onClick={openSearch}>⌕ 搜索任务和记录 <kbd>⌘F</kbd></button>
+      <div className="tl-heading-actions"><IconButton icon="search" label="搜索任务和记录" title="搜索任务和记录（⌘F / Ctrl+F）" onClick={openSearch} />
         <div className="tl-view-switch"><button aria-pressed={view === 'list'} onClick={() => setView('list')}>清单</button>
           <button aria-pressed={view === 'timeline'} onClick={() => setView('timeline')}>时间轴</button></div>
-        <button className="button primary" onClick={() => { setCreating(true); setView('list'); }}>＋ 新建任务</button>
-        <SettingsButton label="任务清单设置" onClick={() => setSettings(true)} /></div>
+        <button className="button primary" onClick={() => { setCreating(true); setView('list'); }}><Icon name="plus" /> 新建任务</button>
+        </div>
     </header>
     {loadError && <p role="alert" className="error-message">{loadError}
       <button className="tl-text-button" onClick={() => void refresh().catch((e: unknown) => setLoadError(String(e)))}>重新加载</button></p>}
@@ -152,9 +151,10 @@ export function TaskList({ active = true }: { active?: boolean }) {
             setCreating(false); locate(result.taskId!);
             setTimeout(() => document.querySelector<HTMLTextAreaElement>(`#tl-task-${result.taskId} textarea`)?.focus(), 0); return true; }} /></div>}
         {groups.floating.map(card)}
-        {!groups.active.length && loaded && <div className="tl-empty"><span>☷</span><strong>清单是空的</strong><p>在下方随手写一句，或者新建任务</p></div>}
+        {!groups.active.length && loaded && <div className="tl-empty"><Icon name="list" size={28} /><strong>清单是空的</strong><p>在下方随手写一句，或者新建任务</p></div>}
         {groups.sunk.length > 0 && <div className={`tl-sunk ${sunkOpen ? 'open' : ''}`}><button className="tl-sunk-toggle" aria-expanded={sunkOpen}
-          onClick={() => setSunkOpen(!sunkOpen)}><span>{sunkOpen ? '⌄' : '›'} 沉底 · {groups.sunk.length}</span><small>最近动过的在上面</small></button>
+          onClick={() => setSunkOpen(!sunkOpen)}><span><Icon name="chevronRight" className={sunkOpen ? 'is-expanded' : ''} /> 沉底 · {groups.sunk.length}</span>
+          <small>最近动过的在上面</small></button>
           {sunkOpen && groups.sunk.map(card)}</div>}
         {oldArchive && <section className="tl-old-archive"><h3>搜索定位 · 历史归档</h3>{card(oldArchive)}</section>}
       </div>
@@ -164,7 +164,7 @@ export function TaskList({ active = true }: { active?: boolean }) {
         onPointerMove={(event) => { const drag = drawerDrag.current; if (!drag) return;
           if (Math.abs(drag.y - event.clientY) > 25) { drag.moved = true; setDoneOpen(drag.y > event.clientY); } }}
         onPointerCancel={() => { drawerDrag.current = null; }}>
-        <span>✓ 已完成</span><span>本周 {groups.done.length} {doneOpen ? '⌄' : '⌃'}</span></button>
+        <span><Icon name="check" /> 已完成</span><span>本周 {groups.done.length} <Icon name="chevronDown" className={doneOpen ? '' : 'is-up'} /></span></button>
         {doneOpen && <div className="tl-done-content">{groups.done.length ? groups.done.map(card) : <p className="tl-muted">本周还没有完成的任务</p>}</div>}
       </section>
     </section><WaitingPanel tasks={tasks} now={now} mutate={mutate} locate={locate} /></div>
@@ -179,8 +179,7 @@ export function TaskList({ active = true }: { active?: boolean }) {
         <circle cx="12" cy="12" r="9" />{notice.token ? <path d="m8 12 3 3 5-6" /> : <path d="M12 7v6m0 3v1" />}</svg>
       <span>{notice.message}</span>
       {notice.token && <button onClick={() => void mutate({ type: 'undo', token: notice.token! })}>撤销</button>}
-      <button aria-label="关闭提示" onClick={() => setNotice(null)}>×</button></div>}
-    {settings && <ModelSettings onClose={() => setSettings(false)} />}
+      <IconButton icon="close" compact label="关闭提示" onClick={() => setNotice(null)} /></div>}
     {searchOpen && <SearchPalette onClose={closeSearch} locate={locate} />}
     {waitingTask && <Modal title={`在等谁 · ${waitingTask.title}`} onCancel={() => setEditingWaiting(null)} className="tl-dialog">
       <div className="tl-waiting-editor">{waiting(waitingTask).map((wait) => <div key={wait.name}><span>{wait.name}</span><button className="tl-text-button"

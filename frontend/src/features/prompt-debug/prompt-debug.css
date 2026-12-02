@@ -1,5 +1,7 @@
 .prompt-debug { gap: 12px; overflow-y: auto; }
 .pd-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-shrink: 0; }
+.pd-toolbar .ui-icon-button.primary { width: 64px; }
+.pd-toolbar .ui-icon-button.primary svg { width: 18px; height: 18px; }
 .pd-toolbar .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; }
 .pd-toolbar .button svg { flex-shrink: 0; }
 .pd-box { --tone: var(--accent-neutral); --soft: var(--accent-neutral-soft); --head: var(--accent-neutral-head); --line: var(--accent-neutral-line);
@@ -11,9 +13,6 @@
   border-bottom: 1px solid var(--line); color: var(--tone); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
 .pd-box header > span { display: flex; align-items: center; gap: 10px; }
 .pd-box header em { font-style: normal; color: var(--color-required); }
-.pd-copy { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--tone); font-size: 11px; opacity: .75; }
-.pd-copy:hover:not(:disabled) { opacity: 1; }
-.pd-copy:disabled { opacity: .35; }
 .pd-box textarea, .pd-output { display: block; width: 100%; min-height: 72px; resize: vertical; border: 0; background: transparent;
   padding: 10px 12px; color: var(--color-text); font: 13px/1.7 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .pd-box textarea { height: 120px; }
@@ -28,8 +27,7 @@
 .pd-live { width: 7px; height: 7px; border-radius: 50%; background: var(--tone); animation: pd-pulse 1s ease-in-out infinite; }
 @keyframes pd-pulse { 50% { opacity: .25; } }
 .pd-error { margin: 8px 0 0; color: var(--color-danger); white-space: pre-wrap; }
-.pd-dialog { width: 520px; }
-.pd-dialog h2 { margin-bottom: 16px; }
+.pd-current-model { color: var(--color-text-muted); font-size: 12px; margin-right: auto; }
 .pd-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
 .pd-fields .wide { grid-column: 1 / -1; }
 .pd-fields label, .pd-fields .select-field { margin-top: 0; min-width: 0; }
@@ -53,8 +51,7 @@
   background: var(--color-surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .dialog input.pd-radio:checked { border-color: var(--color-primary); box-shadow: inset 0 0 0 3.5px var(--color-surface), inset 0 0 0 8px var(--color-primary); }
 .dialog input.pd-radio:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.pd-icon-button { display: flex; padding: 6px; border: 0; border-radius: 5px; background: transparent; color: var(--color-icon); }
-.pd-icon-button:hover:not(:disabled) { background: var(--color-hover); color: var(--color-primary-text); }
-.pd-icon-button.danger:hover:not(:disabled) { background: var(--color-danger-soft); color: var(--color-danger); }
-.pd-dialog .dialog-actions { align-items: center; }
 .pd-add { display: inline-flex; align-items: center; gap: 5px; margin-right: auto; }
+
+.pd-copy-control { display: inline-flex; }
+.pd-copy.ui-icon-button { color: var(--tone); }

@@ -1,5 +1,7 @@
 import { closeSearchPanel, findNext, findPrevious, getSearchQuery, replaceAll, replaceNext, search, SearchQuery, setSearchQuery } from '@codemirror/search';
 import { EditorView, runScopeHandlers, type Panel, type ViewUpdate } from '@codemirror/view';
+import { createIcon } from '../icon-dom';
+import type { IconName } from '../icon-paths';
 
 class EditorSearchPanel implements Panel {
   readonly dom = document.createElement('div');
@@ -70,8 +72,11 @@ class EditorSearchPanel implements Panel {
     const button = document.createElement('button');
     button.type = 'button';
     button.name = name;
-    button.className = 'cm-button';
-    button.textContent = text;
+    const icons: Record<string, IconName> = { prev: 'arrowUp', next: 'arrowDown', close: 'close' };
+    const icon = icons[name];
+    button.className = icon ? 'ui-icon-button compact' : 'cm-button';
+    if (icon) button.append(createIcon(icon));
+    else button.textContent = text;
     button.title = label;
     button.setAttribute('aria-label', label);
     button.addEventListener('click', action);

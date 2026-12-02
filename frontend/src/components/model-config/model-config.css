@@ -1,2 +1,3 @@
-.model-secret { display: flex; gap: 6px; }
-.model-secret input { flex: 1; min-width: 0; }
+.model-secret { display: flex; position: relative; }
+.dialog .model-secret input { flex: 1; min-width: 0; padding-right: 38px; }
+.model-secret .ui-icon-button { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }

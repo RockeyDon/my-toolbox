@@ -1,3 +1,5 @@
+import { Icon } from '../../components/Icon';
+import { IconButton } from '../../components/IconButton';
 import { useEffect, useRef, useState } from 'react';
 import type { QuickCommand } from './types';
 
@@ -58,10 +60,10 @@ export function CommandGrid({ commands, disabled, onExecute, onEdit, onDelete, o
           }
         }} onClick={() => { if (!suppressClick.current) onExecute(command); suppressClick.current = false; }}>{command.name}</button>
       <div className="command-actions">
-        <button aria-label={`编辑命令 ${command.name}`} title="编辑" disabled={disabled} onClick={() => onEdit(command)}>✎</button>
-        <button aria-label={`删除命令 ${command.name}`} title="删除" disabled={disabled} onClick={() => onDelete(command)}>×</button>
+        <IconButton icon="edit" compact label={`编辑命令 ${command.name}`} title="编辑" disabled={disabled} onClick={() => onEdit(command)} />
+        <IconButton icon="trash" compact danger label={`删除命令 ${command.name}`} title="删除" disabled={disabled} onClick={() => onDelete(command)} />
       </div>
     </div>)}
-    <button className="command-add" disabled={disabled} onClick={() => onEdit()}>＋ 添加命令</button>
+    <button className="command-add" disabled={disabled} onClick={() => onEdit()}><Icon name="plus" /> 添加命令</button>
   </div>;
 }

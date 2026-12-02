@@ -1,4 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { createConfigStore } from '../../components/settings/config-store';
 
 import type { ModelProfile } from '../../components/model-config/types';
 export { modes } from '../../components/model-config/types';
@@ -11,8 +12,9 @@ export type RunEvent =
   | { type: 'error'; message: string }
   | { type: 'stopped'; firstTokenMs: number | null; totalMs: number };
 
-export const loadConfig = () => invoke<Config>('pd_load');
-export const saveConfig = (config: Config) => invoke<Config>('pd_save', { config });
+export const configStore = createConfigStore(() => invoke<Config>('pd_load'), (config: Config) => invoke<Config>('pd_save', { config }));
+export const loadConfig = configStore.load;
+export const saveConfig = configStore.save;
 export function runPrompt(request: { modelId: string; system: string; user: string }, onEvent: (event: RunEvent) => void) {
   const channel = new Channel<RunEvent>();
   channel.onmessage = onEvent;

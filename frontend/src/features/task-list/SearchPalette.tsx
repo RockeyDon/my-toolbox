@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '../../components/Modal';
+import { IconButton } from '../../components/IconButton';
 import { shortDate } from './dates';
 import * as api from './api';
 import type { Filter, SearchHit } from './types';
@@ -28,6 +29,7 @@ export function SearchPalette({ onClose, locate }: { onClose: () => void; locate
   useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [active]);
   const choose = (hit: SearchHit, keep = false) => { locate(hit.taskId, hit.lineId); if (!keep) onClose(); };
   return <Modal title="搜索任务和记录" onCancel={onClose} className="tl-search-dialog">
+    <IconButton icon="close" compact className="tl-search-close" label="关闭搜索" onClick={onClose} />
     <div onKeyDown={(event) => {
       if (event.nativeEvent.isComposing) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault();

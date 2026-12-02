@@ -1,8 +1,10 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { createConfigStore } from '../../components/settings/config-store';
 import type { Config, Official, RunEvent } from './types';
 
-export const loadConfig = () => invoke<Config>('search_load_config');
-export const saveConfig = (config: Config) => invoke<Config>('search_save_config', { config });
+export const configStore = createConfigStore(() => invoke<Config>('search_load_config'), (config: Config) => invoke<Config>('search_save_config', { config }));
+export const loadConfig = configStore.load;
+export const saveConfig = configStore.save;
 export const listOfficial = () => invoke<Official[]>('search_list_official');
 export const saveOfficial = (item: Official) => invoke('search_save_official', { item });
 export const deleteOfficial = (item: Official) => invoke('search_delete_official', { entity: item.entity, domain: item.domain });

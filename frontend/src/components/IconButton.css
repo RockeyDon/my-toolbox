@@ -1,0 +1,14 @@
+.ui-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+.ui-icon-button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.ui-icon-button.compact { width: 28px; height: 28px; }
+.ui-icon-button:hover:not(:disabled) { background: var(--color-hover); color: var(--color-primary-text); }
+.ui-icon-button[aria-pressed=true] { background: var(--color-primary-soft); color: var(--color-primary-text); }
+.ui-icon-button.primary { background: var(--color-primary); color: var(--color-on-primary); }
+.ui-icon-button.primary:hover:not(:disabled) { background: var(--color-primary-hover); color: var(--color-on-primary); }
+.ui-icon-button.danger:hover:not(:disabled) { background: var(--color-danger-soft); color: var(--color-danger); }
+.ui-icon-button:disabled { opacity: .4; cursor: default; }
+.ui-icon-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.ui-icon-spinning { animation: ui-icon-spin 1s linear infinite; }
+@keyframes ui-icon-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ui-icon-spinning { animation: none; } }

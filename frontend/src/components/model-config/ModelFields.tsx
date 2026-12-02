@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Select } from '../Select';
+import { IconButton } from '../IconButton';
 import { modes, type ModelProfile } from './types';
 import './model-config.css';
 
@@ -13,8 +14,8 @@ export function ModelFields({ value, onChange, disabled }: {
     <label className="wide">API Key<div className="model-secret">
       <input aria-label="API Key" type={reveal ? 'text' : 'password'} value={value.apiKey} placeholder="sk-…" disabled={disabled} spellCheck={false} autoComplete="off"
         onChange={(event) => onChange({ apiKey: event.target.value })} />
-      <button type="button" className="button" aria-label={reveal ? '隐藏 API Key' : '显示 API Key'} aria-pressed={reveal}
-        onClick={() => setReveal(!reveal)}>{reveal ? '隐藏' : '显示'}</button>
+      <IconButton icon={reveal ? 'eyeOff' : 'eye'} label={reveal ? '隐藏 API Key' : '显示 API Key'} aria-pressed={reveal}
+        disabled={disabled} onClick={() => setReveal(!reveal)} />
     </div></label>
     <label>Model<input value={value.model} placeholder="模型名称" disabled={disabled} spellCheck={false}
       onChange={(event) => onChange({ model: event.target.value })} /></label>

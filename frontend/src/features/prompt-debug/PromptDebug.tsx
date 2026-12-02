@@ -1,16 +1,14 @@
-import { SettingsButton } from '../../components/SettingsButton';
+import { IconButton } from '../../components/IconButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { loadConfig, runPrompt, saveConfig, stopPrompt, type Config, type RunEvent } from './api';
-import { ModelDialog } from './ModelDialog';
+import { configStore, runPrompt, stopPrompt, type RunEvent } from './api';
+import { useConfigStore } from '../../components/settings/config-store';
 import { emptyTypewriter, enqueue, flush, formatSeconds, step, type Typewriter } from './typewriter';
 import './prompt-debug.css';
 
 type Timing = { firstTokenMs: number | null; totalMs: number; stopped: boolean };
 
 export function PromptDebug() {
-  const [config, setConfig] = useState<Config>({ version: 1, models: [] });
-  const [loadError, setLoadError] = useState('');
-  const [dialog, setDialog] = useState(false);
+  const { config, error: loadError } = useConfigStore(configStore);
   const [system, setSystem] = useState('');
   const [user, setUser] = useState('');
   const [shown, setShown] = useState('');
@@ -23,7 +21,6 @@ export function PromptDebug() {
   const output = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
-  useEffect(() => { loadConfig().then(setConfig, (failure) => setLoadError(String(failure))); }, []);
   useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
   useEffect(() => {
     const element = output.current;
@@ -56,8 +53,7 @@ export function PromptDebug() {
     finish();
   }, [finish, schedule]);
 
-  const selected = config.models.find((model) => model.selected);
-  const save = async (next: Config) => setConfig(await saveConfig(next));
+  const selected = config?.models.find((model) => model.selected);
   const run = async () => {
     if (!selected) return;
     if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -72,11 +68,10 @@ export function PromptDebug() {
 
   return <main className="workspace prompt-debug">
     <div className="pd-toolbar">
-      <SettingsButton disabled={running} label="配置模型"
-        title={selected ? `配置模型（当前：${selected.name}）` : '配置模型'} onClick={() => setDialog(true)} />
-      {running ? <button className="button primary" type="button" onClick={stop}><span aria-hidden="true">■</span> 停止</button>
-        : <button className="button primary" type="button" disabled={!selected || !user.trim()} onClick={() => void run()}
-          title={!selected ? '请先配置模型' : !user.trim() ? 'USER 不可为空' : undefined}><span aria-hidden="true">▶</span> 运行</button>}
+      <span className="pd-current-model">{selected ? `当前模型：${selected.name}` : '尚未配置模型'}</span>
+      {running ? <IconButton icon="stop" primary label="停止" onClick={stop} />
+        : <IconButton icon="play" primary label="运行" disabled={!selected || !user.trim()} onClick={() => void run()}
+          title={!selected ? '请先配置模型' : !user.trim() ? 'USER 不可为空' : undefined} />}
     </div>
     {loadError && <p className="error-message" role="alert">{loadError}</p>}
     <section className="pd-box pd-system">
@@ -102,17 +97,20 @@ export function PromptDebug() {
         {shown}{error && <p className="pd-error" role="alert">{error}</p>}
       </div>
     </section>
-    {dialog && <ModelDialog config={config} onSave={save} onClose={() => setDialog(false)} />}
   </main>;
 }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return <button type="button" className="pd-copy" disabled={!text}
-    onClick={() => void navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1200); })}>
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h8" /></svg>{copied ? '已复制' : 'Copy'}
-  </button>;
+  const [copiedText, setCopiedText] = useState<string | null>(null);
+  const copied = copiedText === text;
+  const [error, setError] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return <span className="pd-copy-control"><IconButton icon={copied ? 'check' : 'copy'} compact className="pd-copy" label="复制" title={copied ? '已复制' : '复制'} disabled={!text}
+    onClick={() => void navigator.clipboard.writeText(text).then(() => {
+      setCopiedText(text); setError(''); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setCopiedText(null), 1200);
+    }).catch(() => setError('复制失败'))} />
+    <span className="sr-only" role="status">{error || (copied ? '已复制' : '')}</span></span>;
 }
 function Bolt() {
   return <svg className="pd-glyph" width="9" height="11" viewBox="4 2 15 20" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>;

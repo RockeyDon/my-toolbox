@@ -1,3 +1,4 @@
+import { IconButton } from '../../components/IconButton';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CommandGrid } from './CommandGrid';
 import { CommandDialog, ShellDialog } from './CommandDialog';
@@ -87,7 +88,7 @@ export function QuickCommands() {
       onDelete={(command) => setConfirmation({ title: '删除命令', message: `删除“${command.name}”？已运行和排队的任务不受影响。`,
         action: () => update({ type: 'deleteCommand', id: command.id }),
       })} onReorder={async (ids) => { await run(() => update({ type: 'reorder', ids })); }} />}
-    {error && <div className="qc-error" role="alert"><span>{error}</span><button aria-label="关闭错误提示" onClick={() => setError('')}>×</button>
+    {error && <div className="qc-error" role="alert"><span>{error}</span><IconButton icon="close" compact label="关闭错误提示" onClick={() => setError('')} />
       {!configuration && !loading && <button className="button" onClick={() => {
         setLoading(true);
         void run(async () => { try { setConfiguration(await loadConfiguration()); setError(''); } finally { setLoading(false); } });

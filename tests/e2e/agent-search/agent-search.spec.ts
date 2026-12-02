@@ -25,7 +25,7 @@ for (const [request, summary] of [['native-read', '原生读取成功'], ['fetch
       await expect(page.getByRole('alert')).toContainText('网页读取均失败');
       await expect(page.getByRole('button', { name: '定位来源 1', exact: true })).toHaveCount(0);
     }
-    await page.getByRole('button', { name: '保存对话' }).click();
+    await page.getByRole('button', { name: '导出对话' }).click();
     const exported = await page.evaluate(() => (window as unknown as { searchExports: string[] }).searchExports.at(-1));
     expect(exported).toContain(`读取结果：${summary}`);
     expect(exported).toContain('HTTP 200');
@@ -73,7 +73,7 @@ test('搜索过程表格、来源跳转、Markdown 和当前分支导出', async
   await page.locator('.as-process').getByRole('button', { name: '[1] 示例文档' }).click();
   expect(await page.evaluate(() => (window as unknown as { searchUrls: string[] }).searchUrls)).toEqual(['https://example.com/docs']);
   await page.locator('.as-process summary').click();
-  await page.getByRole('button', { name: '保存对话' }).click();
+  await page.getByRole('button', { name: '导出对话' }).click();
   const exported = await page.evaluate(() => (window as unknown as { searchExports: string[] }).searchExports[0]);
   expect(exported).toContain('示例摘要'); expect(exported).toContain('示例查询'); expect(exported).toContain('## 用户');
 });
@@ -82,7 +82,7 @@ test('运行中可导出当前请求和已有回答快照', async ({ page }) => 
   await page.getByRole('textbox', { name: '输入问题' }).fill('slow');
   await page.getByRole('button', { name: '发送', exact: true }).click();
   await expect(assistants(page)).toContainText('部分回答');
-  await page.getByRole('button', { name: '保存对话' }).click();
+  await page.getByRole('button', { name: '导出对话' }).click();
   const exported = await page.evaluate(() => (window as unknown as { searchExports: string[] }).searchExports.at(-1));
   expect(exported).toContain('运行中');
   expect(exported).toContain('请求标识：');
@@ -123,14 +123,15 @@ test('停止、错误与后续历史隔离', async ({ page }) => {
 });
 
 test('模型、官方站点和黑名单设置', async ({ page }, testInfo) => {
-  await page.getByRole('button', { name: '搜索设置' }).click(); const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: '设置', exact: true }).click(); const dialog = page.getByRole('dialog');
   await dialog.getByLabel('搜索 API Key').fill('new-key'); await dialog.getByLabel('Model').fill('new-model');
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
-  await page.getByRole('button', { name: '搜索设置' }).click(); await dialog.getByRole('tab', { name: '官方站点' }).click();
+  await expect(dialog).not.toBeVisible();
+  await page.getByRole('button', { name: '设置', exact: true }).click(); await dialog.getByRole('tab', { name: '官方站点' }).click();
   await dialog.getByRole('button', { name: '添加站点', exact: true }).click();
   await expect(dialog.getByLabel('证据链接')).toHaveCount(0);
   await dialog.getByLabel('实体名称').fill('示例'); await dialog.getByLabel('官方域名').fill('example.com');
-  await dialog.getByRole('button', { name: '添加站点' }).click();
+  await dialog.getByRole('button', { name: '完成编辑' }).click();
   await expect(dialog.locator('.as-rule')).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath('official-settings.png') });
   await dialog.getByRole('tab', { name: '黑名单' }).click(); await dialog.getByLabel('屏蔽域名').fill('blocked.example');
@@ -138,6 +139,9 @@ test('模型、官方站点和黑名单设置', async ({ page }, testInfo) => {
   await page.screenshot({ path: testInfo.outputPath('blacklist-settings.png') });
   await dialog.locator('.as-rule').filter({ hasText: 'blocked.example' }).getByRole('button', { name: '删除 blocked.example' }).click();
   await expect(dialog.locator('.as-rule')).toHaveCount(1);
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { searchOfficials: unknown[] }).searchOfficials)).toHaveLength(1);
 });
 
 test('最小窗口可阅读和操作，纯文本输入不注入 HTML', async ({ page }) => {
@@ -153,9 +157,10 @@ test('无模型禁止发送、取消编辑保留分支、启动失败可以继�
   await page.reload(); await page.getByRole('button', { name: '智能搜索', exact: true }).click();
   await page.getByRole('textbox', { name: '输入问题' }).fill('测试');
   await expect(page.getByRole('button', { name: '发送', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: '搜索设置' }).click(); const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: '设置', exact: true }).click(); const dialog = page.getByRole('dialog');
   await dialog.getByLabel('BASE_URL').fill('https://example.com'); await dialog.getByLabel('API Key', { exact: true }).fill('test');
   await dialog.getByLabel('Model').fill('test'); await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
   await send(page, '问题'); await users(page).first().hover();
   await users(page).first().getByRole('button', { name: '修改' }).click();
   await page.getByRole('textbox', { name: '修改消息' }).fill('不保存的修改');
@@ -237,7 +242,7 @@ test('多轮分别展示检索与直接回答的判断理由并导出', async ({
   await expect(processes.last()).toContainText('判断理由：只解释已有命令，无需新增外部事实');
   await expect(processes.last()).toContainText('携带 2 条历史消息');
   await expect(processes.last().locator('tbody tr')).toHaveCount(0);
-  await page.getByRole('button', { name: '保存对话' }).click();
+  await page.getByRole('button', { name: '导出对话' }).click();
   const exported = await page.evaluate(() => (window as unknown as { searchExports: string[] }).searchExports.at(-1));
   expect(exported).toContain('本轮联网检索');
   expect(exported).toContain('本轮直接回答');
