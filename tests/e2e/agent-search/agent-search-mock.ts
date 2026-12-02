@@ -1,3 +1,5 @@
+import type { PageRecord } from '../../../frontend/src/features/agent-search/types';
+
 export function installSearchMock() {
   type Profile = { baseUrl: string; apiKey: string; model: string; mode: string };
   type Config = { version: number; modelProfile: Profile | null; searchApiKey: string };
@@ -37,8 +39,18 @@ export function installSearchMock() {
         const channelId = (args.channel as { id: number }).id; let index = 0;
         const send = (message: unknown) => callbacks.get(channelId)?.({ index: index++, message }); pending.set(request.requestId, send);
         send({ type: 'progress', stage: '分析问题' });
-        const page = { url: 'https://example.com/docs', title: '示例文档', queries: ['示例查询'], status: '读取成功', purpose: '回答取材',
+        const page: PageRecord = { url: 'https://example.com/docs', title: '示例文档', queries: ['示例查询'], status: '读取成功', purpose: '回答取材',
           official: true, excerpt: '示例摘要', sourceId: 1 };
+        if (['native-read', 'fetch-fallback', 'fetch-failed'].includes(request.text)) {
+          const native = request.text === 'native-read';
+          page.readMethod = native ? 'native_accept' : request.text === 'fetch-fallback' ? 'deepseek' : null;
+          page.finalUrl = native ? 'https://example.com/docs.md' : null;
+          page.readAttempts = [{ method: 'native_accept', url: page.url, finalUrl: page.finalUrl, statusCode: 200, elapsedMs: 50,
+            error: native ? null : '返回 HTML 而非 Markdown 正文' }];
+          if (!native) page.readAttempts.push({ method: 'deepseek', url: page.url, finalUrl: null, statusCode: null, elapsedMs: 100,
+            error: request.text === 'fetch-failed' ? 'DeepSeek fetch 不可用' : null });
+          if (request.text === 'fetch-failed') { page.status = '读取失败'; page.sourceId = null; page.excerpt = '网页读取均失败'; }
+        }
         const trace = { startedAt: new Date().toISOString(), requestId: request.requestId, model: 'mock-model',
           protocol: 'chatCompletions', diagnostics: [], search: true, reason: '需要核验本轮问题涉及的外部事实', entity: '示例',
           queries: [{ query: '示例查询', count: 1, error: null }], pages: [page],
@@ -50,6 +62,7 @@ export function installSearchMock() {
           trace.queries = []; trace.pages = []; trace.official = '';
         }
         send({ type: 'trace', trace });
+        if (request.text === 'fetch-failed') { setTimeout(() => send({ type: 'error', message: '网页读取均失败' }), 15); return null; }
         if (!direct) send({ type: 'sources', sources: [{ id: 1, title: page.title, url: page.url, date: null, official: true, excerpt: page.excerpt }] });
         if (request.text === 'fail') { setTimeout(() => send({ type: 'error', message: '模拟请求失败' }), 15); return null; }
         send({ type: 'delta', text: request.text === 'slow' ? '部分回答' : direct ? '这是已有命令的解释' : `## 回答：${request.text}\n\n**结论** [1]\n\n|项目|结果|\n|---|---|\n|测试|通过|` });

@@ -4,7 +4,11 @@ export interface Config { version: number; modelProfile: ModelProfile | null; se
 export interface Official { entity: string; aliases: string[]; domain: string; evidenceUrl: string; manual: boolean }
 export interface Source { id: number; title: string; url: string; date: string | null; official: boolean; excerpt: string }
 export interface Query { query: string; count: number | null; error: string | null }
-export interface PageRecord { url: string; title: string; queries: string[]; status: string; purpose: string; official: boolean; excerpt: string; sourceId: number | null }
+export interface ReadAttempt { method: string; url: string; finalUrl: string | null; statusCode: number | null; elapsedMs: number; error: string | null }
+export interface PageRecord {
+  url: string; title: string; queries: string[]; status: string; purpose: string; official: boolean; excerpt: string; sourceId: number | null;
+  readMethod?: string | null; finalUrl?: string | null; readAttempts?: ReadAttempt[];
+}
 export interface Stage { name: string; elapsedMs: number }
 export interface DiagnosticAttempt { elapsedMs: number; result: string; parseError: string | null; responseText: string | null }
 export interface Diagnostic { stage: string; attempts: DiagnosticAttempt[] }

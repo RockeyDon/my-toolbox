@@ -13,6 +13,25 @@ async function send(page: Page, text: string) {
 const users = (page: Page) => page.getByRole('article', { name: '用户消息' });
 const assistants = (page: Page) => page.getByRole('article', { name: '助手消息' });
 
+for (const [request, summary] of [['native-read', '原生读取成功'], ['fetch-fallback', '原生失败后 DeepSeek 成功'], ['fetch-failed', '原生与 DeepSeek 均失败']]) {
+  test(`网页读取诊断与导出：${summary}`, async ({ page }) => {
+    await send(page, request!);
+    await page.locator('.as-process > summary').click();
+    await expect(page.locator('.as-process')).toContainText(summary!);
+    await page.getByText('读取记录', { exact: true }).click();
+    await expect(page.locator('.as-process')).toContainText('原生 Markdown 请求');
+    if (request !== 'native-read') await expect(page.locator('.as-process')).toContainText('返回 HTML 而非 Markdown 正文');
+    if (request === 'fetch-failed') {
+      await expect(page.getByRole('alert')).toContainText('网页读取均失败');
+      await expect(page.getByRole('button', { name: '定位来源 1', exact: true })).toHaveCount(0);
+    }
+    await page.getByRole('button', { name: '保存对话' }).click();
+    const exported = await page.evaluate(() => (window as unknown as { searchExports: string[] }).searchExports.at(-1));
+    expect(exported).toContain(`读取结果：${summary}`);
+    expect(exported).toContain('HTTP 200');
+  });
+}
+
 test('多轮历史、分支切换和删除不影响后代', async ({ page }) => {
   await send(page, '第一问'); await send(page, '第二问');
   const runs = await page.evaluate(() => (window as unknown as { searchRuns: { history: unknown[] }[] }).searchRuns);

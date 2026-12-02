@@ -51,6 +51,9 @@ pub struct Page {
     pub official: bool,
     pub excerpt: String,
     pub source_id: Option<usize>,
+    pub read_method: Option<String>,
+    pub final_url: Option<String>,
+    pub read_attempts: Vec<super::reader::ReadAttempt>,
 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,6 +127,12 @@ impl<'a> Recorder<'a> {
             page.title = self.redact(&page.title);
             page.status = self.redact(&page.status);
             page.excerpt = self.redact(&page.excerpt);
+            page.final_url = page.final_url.as_ref().map(|url| self.redact(url));
+            for attempt in &mut page.read_attempts {
+                attempt.url = self.redact(&attempt.url);
+                attempt.final_url = attempt.final_url.as_ref().map(|url| self.redact(url));
+                attempt.error = attempt.error.as_ref().map(|error| self.redact(error));
+            }
             page.queries = page
                 .queries
                 .iter()
@@ -143,6 +152,13 @@ impl<'a> Recorder<'a> {
     pub fn page(&mut self, url: &str) -> Option<&mut Page> {
         self.data.pages.iter_mut().find(|page| page.url == url)
     }
+    pub fn reading(&mut self, url: &str, result: &super::reader::ReadResult) {
+        if let Some(page) = self.page(url) {
+            page.read_method = result.method.clone();
+            page.final_url = result.final_url.clone();
+            page.read_attempts.extend(result.attempts.iter().cloned());
+        }
+    }
     pub fn hit(&mut self, url: &str, title: &str, summary: &str, query: &str) {
         if let Some(page) = self.page(url) {
             if !page.queries.iter().any(|existing| existing == query) {
@@ -158,6 +174,9 @@ impl<'a> Recorder<'a> {
                 official: false,
                 excerpt: summary.chars().take(400).collect(),
                 source_id: None,
+                read_method: None,
+                final_url: None,
+                read_attempts: Vec::new(),
             });
         }
     }
@@ -220,6 +239,16 @@ mod tests {
                 official: false,
                 excerpt: "secret-search".into(),
                 source_id: None,
+                read_method: Some("native_accept".into()),
+                final_url: Some("https://example.com/secret-search".into()),
+                read_attempts: vec![super::super::reader::ReadAttempt {
+                    method: "native_accept".into(),
+                    url: "https://example.com/secret-model".into(),
+                    final_url: Some("https://example.com/secret-search".into()),
+                    status_code: Some(403),
+                    elapsed_ms: 12,
+                    error: Some("secret-search failed secret-model".into()),
+                }],
             });
             assert!(recorder.page("https://example.com").is_some());
             assert!(recorder.page("https://other.example").is_none());
@@ -237,6 +266,10 @@ mod tests {
             "[REDACTED] response"
         );
         assert_eq!(value["trace"]["pages"][0]["status"], "读取中");
+        assert_eq!(
+            value["trace"]["pages"][0]["readAttempts"][0]["error"],
+            "[REDACTED] failed [REDACTED]"
+        );
         assert_eq!(value["trace"]["stages"][0]["name"], "搜索网页");
     }
 

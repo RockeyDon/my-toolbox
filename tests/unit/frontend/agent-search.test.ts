@@ -1,11 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { append, deleteMessages, emptyConversation, exportMarkdown, history, path, receive, switchBranch } from '../../../frontend/src/features/agent-search/conversation';
-import type { Conversation, Trace } from '../../../frontend/src/features/agent-search/types';
+import { append, deleteMessages, emptyConversation, exportMarkdown, history, path, readingSummary, receive, switchBranch }
+  from '../../../frontend/src/features/agent-search/conversation';
+import type { Conversation, PageRecord, Trace } from '../../../frontend/src/features/agent-search/types';
 
 function answer(tree: Conversation, text: string, parentId?: string) {
   const result = append(tree, text, parentId);
   return receive(receive(result.tree, result.assistantId, { type: 'delta', text: `回答：${text}` }), result.assistantId, { type: 'done' });
 }
+
+it('导出原生读取、降级记录和最终地址，并保留旧记录兼容性', () => {
+  const page: PageRecord = { url: 'https://example.com/docs', title: '文档', queries: [], status: '读取成功', purpose: '回答取材', official: true,
+    excerpt: '正文', sourceId: 1, readMethod: 'native_path', finalUrl: 'https://example.com/docs.md', readAttempts: [
+      { method: 'native_accept', url: 'https://example.com/docs', finalUrl: 'https://example.com/docs', statusCode: 200,
+        elapsedMs: 30, error: '返回 HTML | 非正文' },
+      { method: 'native_path', url: 'https://example.com/docs.md', finalUrl: 'https://example.com/docs.md', statusCode: 200, elapsedMs: 20, error: null },
+    ] };
+  const result = append(emptyConversation(), '读取文档');
+  const trace: Trace = { startedAt: null, requestId: null, model: null, protocol: null, diagnostics: [], search: true,
+    entity: null, queries: [], pages: [page], stages: [], official: '', historyCount: 0 };
+  const exported = exportMarkdown(receive(result.tree, result.assistantId, { type: 'trace', trace }));
+  expect(exported).toContain('读取结果：原生读取成功');
+  expect(exported).toContain('最终地址：https://example.com/docs.md');
+  expect(exported).toContain('Markdown 路径');
+  expect(exported).toContain('HTTP 200');
+  expect(exported).toContain('返回 HTML \\| 非正文');
+  page.readMethod = 'deepseek';
+  page.readAttempts!.push({ method: 'deepseek', url: page.url, finalUrl: null, statusCode: null, elapsedMs: 100, error: null });
+  expect(readingSummary(page)).toBe('原生失败后 DeepSeek 成功');
+  page.readMethod = null;
+  page.readAttempts![2]!.error = 'fetch unavailable';
+  expect(readingSummary(page)).toBe('原生与 DeepSeek 均失败');
+  delete page.readAttempts;
+  delete page.readMethod;
+  delete page.finalUrl;
+  expect(readingSummary(page)).toBe('');
+  expect(exportMarkdown(receive(result.tree, result.assistantId, { type: 'trace', trace }))).not.toContain('网页读取记录');
+});
 describe('智能搜索对话树', () => {
   it('发送当前路径的历史，修改不覆盖旧分支，首轮也可切换', () => {
     const original = answer(answer(emptyConversation(), '第一问'), '第二问');

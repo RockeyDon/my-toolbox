@@ -1,9 +1,10 @@
-import type { Message } from './types';
+import type { Message, PageRecord } from './types';
+import { readingSummary, readMethodLabel } from './conversation';
 
 const statusLabel = { running: '运行中', done: '已完成', stopped: '已停止', error: '失败' };
 export function Process({ message, openUrl }: { message: Message; openUrl: (url: string) => void }) {
   const trace = message.trace;
-  const pages = trace?.pages ?? message.sources.map((source) => ({ ...source, sourceId: source.id, queries: [], status: '读取成功', purpose: '回答取材' }));
+  const pages: PageRecord[] = trace?.pages ?? message.sources.map((source) => ({ ...source, sourceId: source.id, queries: [], status: '读取成功', purpose: '回答取材' }));
   return <details className="as-process"><summary>搜索过程 · {message.status === 'running' ? message.stage || '等待开始' : statusLabel[message.status]}
     {' · '}{message.sources.length} 个来源{message.status !== 'running' && ` · ${(message.elapsedMs / 1000).toFixed(1)} 秒`}</summary>
     {trace && <><p>{trace.search === false ? '本轮直接回答（未联网）' : trace.search ? '本轮联网检索' : '正在分析问题'}
@@ -22,7 +23,14 @@ export function Process({ message, openUrl }: { message: Message; openUrl: (url:
       <tbody>{pages.map((page) => <tr key={page.url} id={page.sourceId ? `source-${message.id}-${page.sourceId}` : undefined}>
         <td><button className="as-link" onClick={() => openUrl(page.url)}>{page.sourceId && `[${page.sourceId}] `}{page.title || page.url}</button>
           {page.official && <strong className="as-official">官方</strong>}<small>{page.url}</small></td>
-        <td>{page.purpose}<small>{page.queries.join('；')}</small></td><td>{page.status}</td><td>{page.excerpt}</td>
+        <td>{page.purpose}<small>{page.queries.join('；')}</small></td><td>{page.status}
+          {readingSummary(page) && <small>{readingSummary(page)}</small>}
+          {!!page.readAttempts?.length && <details><summary>读取记录</summary>{page.readAttempts.map((attempt, index) => <div key={index}>
+            <p>{readMethodLabel(attempt.method)} · {(attempt.elapsedMs / 1000).toFixed(1)} 秒
+              {attempt.statusCode !== null && ` · HTTP ${attempt.statusCode}`} · {attempt.error || '成功'}</p>
+            <small>{attempt.url}</small>{attempt.finalUrl && attempt.finalUrl !== attempt.url && <small>最终地址：{attempt.finalUrl}</small>}
+          </div>)}</details>}
+        </td><td>{page.excerpt}</td>
       </tr>)}</tbody></table></div>}
   </details>;
 }

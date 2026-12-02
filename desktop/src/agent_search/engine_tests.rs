@@ -1,4 +1,53 @@
 use super::*;
+
+#[test]
+fn redirected_pages_only_keep_official_status_within_the_official_domain() {
+    assert!(official_page(
+        "https://docs.example.com/page",
+        Some("https://docs.example.com/page.md"),
+        "example.com"
+    ));
+    assert!(!official_page(
+        "https://docs.example.com/page",
+        Some("https://external.test/page.md"),
+        "example.com"
+    ));
+    assert!(!official_page(
+        "https://external.test/page",
+        Some("https://docs.example.com/page.md"),
+        "example.com"
+    ));
+    assert!(official_page(
+        "https://docs.example.com/page",
+        None,
+        "example.com"
+    ));
+}
+
+#[test]
+fn deepseek_fallback_does_not_erase_observed_cross_domain_redirects() {
+    let result = reader::ReadResult {
+        page: Ok(Page {
+            title: String::new(),
+            content: "Fallback content".into(),
+        }),
+        method: Some("deepseek".into()),
+        final_url: None,
+        attempts: vec![reader::ReadAttempt {
+            method: "native_accept".into(),
+            url: "https://docs.example.com/page".into(),
+            final_url: Some("https://external.test/page".into()),
+            status_code: Some(200),
+            elapsed_ms: 10,
+            error: Some("HTML".into()),
+        }],
+    };
+    assert!(!official_reading(
+        "https://docs.example.com/page",
+        &result,
+        "example.com"
+    ));
+}
 #[test]
 fn parses_structured_plan_and_rejects_invalid_contract() {
     let plan: Plan =

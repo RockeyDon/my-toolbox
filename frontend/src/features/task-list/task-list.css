@@ -118,6 +118,13 @@
 .tl-capture form > .button { height: 32px; padding-block: 0; }
 .tl-capture-preview { padding: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--color-divider); font-size: 12px; }
 .tl-capture-preview .select-trigger { max-width: 300px; }
+.tl-capture-destination { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; font-size: 14px; }
+.tl-capture-title { min-width: 0; overflow-wrap: anywhere; }
+.tl-capture-destination .tl-inline-edit { flex: 1; min-width: 0; }
+.tl-capture-count { color: var(--color-text-muted); }
+.tl-capture-actions { display: flex; align-items: center; gap: 16px; width: 100%; }
+.tl-capture-switch.select-trigger { padding: 3px 0; border: 0; background: transparent; color: var(--color-text-muted); gap: 4px; }
+.tl-capture-switch.select-trigger:hover { color: var(--color-primary); }
 .tl-preview-lines { width: 100%; max-height: 120px; overflow: auto; color: var(--color-text-muted); }
 .tl-preview-lines p { margin: 5px 0; white-space: pre-wrap; }
 .tl-toast { position: absolute; z-index: 30; bottom: 85px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; max-width: 85%;

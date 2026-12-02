@@ -1,5 +1,6 @@
 mod config;
 mod engine;
+mod reader;
 mod rules;
 mod trace;
 

@@ -3,8 +3,9 @@ import './Select.css';
 
 export interface SelectOption<T extends string> { value: T; label: string }
 
-export function Select<T extends string>({ label, value, options, onChange, disabled, className }: {
+export function Select<T extends string>({ label, value, options, onChange, disabled, className, triggerText }: {
   label: string; value: T; options: SelectOption<T>[]; onChange: (value: T) => void; disabled?: boolean; className?: string;
+  triggerText?: string;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -70,7 +71,7 @@ export function Select<T extends string>({ label, value, options, onChange, disa
     <button ref={trigger} type="button" role="combobox" className={`select-trigger ${className ?? ''}`} aria-label={label} aria-haspopup="listbox"
       aria-expanded={open} aria-controls={open ? id : undefined} aria-activedescendant={open ? `${id}-${active}` : undefined} disabled={disabled}
       onClick={() => (open ? setOpen(false) : show())} onKeyDown={keydown}>
-      <span>{current?.label ?? ''}</span>
+      <span>{triggerText ?? current?.label ?? ''}</span>
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
     {open && <ul ref={list} id={id} role="listbox" aria-label={label} className="select-list" style={style}>

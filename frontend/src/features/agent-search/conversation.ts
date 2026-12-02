@@ -1,4 +1,15 @@
-import type { Conversation, Message, RunEvent } from './types';
+import type { Conversation, Message, PageRecord, RunEvent } from './types';
+
+export function readMethodLabel(method: string) {
+  const labels: Record<string, string> = { native_accept: '原生 Markdown 请求', native_link: '声明的 Markdown 地址', native_path: 'Markdown 路径', deepseek: 'DeepSeek fetch' };
+  return labels[method] ?? method;
+}
+export function readingSummary(page: PageRecord) {
+  if (page.readMethod === 'deepseek') return '原生失败后 DeepSeek 成功';
+  if (page.readMethod?.startsWith('native_')) return '原生读取成功';
+  if (page.readAttempts?.some((attempt) => attempt.method === 'deepseek')) return '原生与 DeepSeek 均失败';
+  return page.readAttempts?.length ? '原生读取失败' : '';
+}
 
 export const emptyConversation = (): Conversation => ({ nodes: {}, roots: [], activeRoot: null });
 export function path(tree: Conversation, includeDeleted = false): Message[] {
@@ -63,7 +74,7 @@ function diagnosticMarkdown(diagnostics: NonNullable<Message['trace']>['diagnost
 export function processMarkdown(node: Message) {
   const trace = node.trace;
   const cell = (value: string) => value.replaceAll('|', '\\|').replaceAll('\n', '<br>');
-  const pages = trace?.pages ?? node.sources.map((source) => ({ ...source, queries: [], status: '读取成功', purpose: '回答取材', sourceId: source.id }));
+  const pages: PageRecord[] = trace?.pages ?? node.sources.map((source) => ({ ...source, queries: [], status: '读取成功', purpose: '回答取材', sourceId: source.id }));
   return [`### 搜索过程 · ${{ running: '运行中', done: '已完成', stopped: '已停止', error: '失败' }[node.status]}`,
     `开始时间：${new Date(node.startedAt).toISOString()}`, node.requestId ? `请求标识：${node.requestId}` : '',
     node.model ? `模型：${node.model}` : '', node.protocol ? `接口协议：${node.protocol}` : '',
@@ -77,7 +88,14 @@ export function processMarkdown(node: Message) {
       + (index === trace.stages.length - 1 ? { running: '运行中', done: '已完成', stopped: '已停止', error: '失败' }[node.status] : '已完成')) ?? []),
     ...(pages.length ? [['| 编号 | 网页 | 查询 | 用途 | 状态 | 官方 | 摘要 |', '|---|---|---|---|---|---|---|',
       ...pages.map((page) => `| ${page.sourceId ?? ''} | ${cell(page.title)} ${cell(page.url)} | ${cell(page.queries.join('；'))} | `
-        + `${cell(page.purpose)} | ${cell(page.status)} | ${page.official ? '是' : ''} | ${cell(page.excerpt)} |`)].join('\n')] : [])].filter(Boolean).join('\n\n');
+        + `${cell(page.purpose)} | ${cell(page.status)} | ${page.official ? '是' : ''} | ${cell(page.excerpt)} |`)].join('\n')] : []),
+    ...pages.filter((page) => page.readAttempts?.length).map((page) => [
+      '<details><summary>网页读取记录</summary>', '', `网页：${cell(page.url)}`, `读取结果：${readingSummary(page)}`,
+      page.finalUrl ? `最终地址：${cell(page.finalUrl)}` : '',
+      ...page.readAttempts!.map((attempt) => `- ${readMethodLabel(attempt.method)} · ${(attempt.elapsedMs / 1000).toFixed(1)} 秒`
+        + `${attempt.statusCode !== null ? ` · HTTP ${attempt.statusCode}` : ''} · ${cell(attempt.error || '成功')}\n`
+        + `  请求地址：${cell(attempt.url)}${attempt.finalUrl ? `；最终地址：${cell(attempt.finalUrl)}` : ''}`), '', '</details>',
+    ].filter(Boolean).join('\n'))].filter(Boolean).join('\n\n');
 }
 export function exportMarkdown(tree: Conversation, savedAt = Date.now()) {
   return `# 智能搜索\n\n保存时间：${new Date(savedAt).toISOString()}\n\n` + path(tree).map((node) => `## ${node.role === 'user' ? '用户' : '助手'}\n\n${node.text}`
