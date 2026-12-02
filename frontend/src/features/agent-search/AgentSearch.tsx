@@ -38,6 +38,13 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setNotice(''), 1800);
   });
+  const startNewConversation = () => {
+    if (running) return;
+    update(emptyConversation()); setEditing(null); setEditText(''); setEditWidth(0);
+    setSelecting(false); setSelected(new Set()); anchor.current = null; following.current = true;
+    if (toastTimer.current) { clearTimeout(toastTimer.current); toastTimer.current = null; }
+    setError(''); setNotice('');
+  };
   const send = async (text: string, editId?: string) => {
     if (!text.trim() || requestId.current || !config?.modelProfile) return;
     const current = treeRef.current; const messages = history(current, editId);
@@ -78,6 +85,8 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
   };
   return <main className="workspace agent-search">
     <header className="as-header"><h1>智能搜索</h1><div className="as-actions">
+      <button className="as-icon-button" title="开始新对话" aria-label="开始新对话" disabled={running || (visible.length === 0 && !draft)}
+        onClick={startNewConversation}><Icon name="plus" /></button>
       <button className="as-icon-button" title="保存对话" aria-label="保存对话" disabled={visible.length === 0}
         onClick={() => void report(() => api.exportFile(exportMarkdown(treeRef.current)))}><Icon name="save" /></button>
       <SettingsButton disabled={running || !config} label="搜索设置" onClick={() => setSettings(true)} />

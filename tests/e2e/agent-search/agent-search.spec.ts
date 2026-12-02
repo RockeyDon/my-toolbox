@@ -47,6 +47,22 @@ test('多轮历史、分支切换和删除不影响后代', async ({ page }) => 
   await expect(users(page).first()).toContainText('修改第一问');
 });
 
+test('开始新对话会清理当前对话并从空历史开始', async ({ page }) => {
+  await send(page, '旧对话');
+  await expect(users(page)).toHaveCount(1);
+  await page.getByRole('textbox', { name: '输入问题' }).fill('准备发送的问题');
+  await page.getByRole('button', { name: '开始新对话' }).click();
+  await expect(users(page)).toHaveCount(0);
+  await expect(assistants(page)).toHaveCount(0);
+  await expect(page.getByText('输入问题，开始一次有来源的检索')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '输入问题' })).toHaveValue('准备发送的问题');
+
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  const runs = await page.evaluate(() => (window as unknown as { searchRuns: { history: unknown[] }[] }).searchRuns);
+  expect(runs.at(-1)?.history).toHaveLength(0);
+  await expect(users(page)).toContainText('准备发送的问题');
+});
+
 test('搜索过程表格、来源跳转、Markdown 和当前分支导出', async ({ page }, testInfo) => {
   await send(page, '测试问题'); await expect(assistants(page).getByRole('heading', { name: '回答：测试问题' })).toBeVisible();
   await expect(assistants(page).getByRole('table')).toHaveCount(1);
