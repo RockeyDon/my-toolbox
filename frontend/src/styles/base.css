@@ -9,6 +9,7 @@
   font-size: 14px;
 }
 * { box-sizing: border-box; }
+::selection { background: var(--editor-selection); color: var(--color-text); }
 body { margin: 0; }
 button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }

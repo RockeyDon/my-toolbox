@@ -16,6 +16,9 @@ export function installMock() {
   const config = () => ({ version: 1, models: structuredClone(browser.mockModels) });
   browser.__TAURI_INTERNALS__ = {
     invoke: async (name: string, args: Record<string, unknown> = {}) => {
+
+      if (name === 'theme_load') return { version: 1, mode: 'light' };
+      if (name === 'theme_save') return args.config;
       if (name === 'pd_load') return config();
       if (name === 'pd_save') {
         const models = structuredClone((args.config as { models: Model[] }).models);

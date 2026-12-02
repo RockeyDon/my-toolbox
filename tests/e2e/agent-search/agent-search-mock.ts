@@ -16,6 +16,8 @@ export function installSearchMock() {
   const pending = new Map<string, (message: unknown) => void>();
   browser.__TAURI_INTERNALS__ = {
     invoke: async (name: string, args: Record<string, unknown> = {}) => {
+      if (name === 'theme_load') return { version: 1, mode: 'light' };
+      if (name === 'theme_save') return args.config;
       if (name === 'search_load_config') return structuredClone(browser.searchConfig);
       if (name === 'search_save_config') { browser.searchConfig = args.config as Config; return structuredClone(browser.searchConfig); }
       if (name === 'search_list_official') return structuredClone(browser.searchOfficials);

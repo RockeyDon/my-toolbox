@@ -15,6 +15,13 @@ function sources(directory: string): string[] {
 }
 
 describe('theme', () => {
+  it('defines a complete dark palette with the same semantic tokens as light', () => {
+    const css = readFileSync(theme, 'utf8');
+    const [light, dark] = css.split(':root[data-theme="dark"]');
+    const tokens = (text: string) => [...text.matchAll(/(--[\w-]+):/g)].map((match) => match[1]).sort();
+    expect(tokens(dark!)).toEqual(tokens(light!));
+    expect(dark).toContain('color-scheme: dark');
+  });
   it('keeps color values in theme.css only', () => {
     const violations = sources(root).flatMap((path) => readFileSync(path, 'utf8').split('\n')
       .flatMap((line, index) => color.test(line) ? [`${relative(root, path)}:${index + 1}`] : []));

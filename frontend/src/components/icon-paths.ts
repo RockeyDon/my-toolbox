@@ -5,6 +5,9 @@ const gearPath = Array.from({ length: 8 }, (_, index) => {
 }).join(' ') + ' Z';
 
 export const iconPaths = {
+  sun: ['M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', 'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5'],
+  moon: ['M20.8 13.3A9 9 0 0 1 10.7 3.2 9 9 0 1 0 20.8 13.3Z'],
+  monitor: ['M3 4h18v13H3Z', 'M12 17v4M8 21h8'],
   copy: ['M9 9h12v12H9z', 'M5 15H3V3h12v2'],
   save: ['M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z', 'M7 3v6h10V3M7 21v-8h10v8'],
   export: ['M12 3v12m-5-5 5 5 5-5', 'M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5'],

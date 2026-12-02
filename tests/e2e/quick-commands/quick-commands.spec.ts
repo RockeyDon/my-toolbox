@@ -31,6 +31,8 @@ function installMock() {
   });
   browser.__TAURI_INTERNALS__ = {
     invoke: async (name: string, args: Record<string, unknown> = {}) => {
+      if (name === 'theme_load') return { version: 1, mode: 'light' };
+      if (name === 'theme_save') return args.config;
       if (name === 'qc_load' || name === 'qc_scan') return configuration();
       if (name === 'qc_create_tab') {
         const id = `tab-${++browser.mockSerial}`;

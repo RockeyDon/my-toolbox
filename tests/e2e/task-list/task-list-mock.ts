@@ -19,6 +19,8 @@ export function installTaskMock() {
     ({ tasks: structuredClone(mock.tasks.filter((t) => !t.deletedAt)), taskId, lineId, token });
   browser.isTauri = true;
   browser.__TAURI_INTERNALS__ = { invoke: async (command: string, args: Record<string, unknown> = {}) => {
+      if (command === 'theme_load') return { version: 1, mode: 'light' };
+      if (command === 'theme_save') return args.config;
     mock.calls.push(command);
     if (command === 'tl_load') { if (mock.failLoad) throw '加载失败'; return result().tasks; }
     if (command === 'tl_load_config') return { version: 1,

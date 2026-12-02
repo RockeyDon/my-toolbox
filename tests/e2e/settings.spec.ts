@@ -3,8 +3,9 @@ import { iconPaths } from '../../frontend/src/components/icon-paths';
 import { expectImeProtected } from './ime-helpers';
 
 function installSettingsMock() {
-  const browser = window as unknown as { __TAURI_INTERNALS__: Record<string, unknown>; settingsCalls: string[]; failSettingsSave: boolean; slowSettingsSave: boolean };
-  browser.settingsCalls = []; browser.failSettingsSave = false; browser.slowSettingsSave = false;
+  const browser = window as unknown as { isTauri: boolean; __TAURI_INTERNALS__: Record<string, unknown>;
+    settingsCalls: string[]; failSettingsSave: boolean; slowSettingsSave: boolean };
+  browser.isTauri = true; browser.settingsCalls = []; browser.failSettingsSave = false; browser.slowSettingsSave = false;
   let prompt = { version: 1, models: [] as unknown[] };
   let tasks = { version: 1, modelProfile: null as unknown };
   let search = { version: 1, modelProfile: null as unknown, searchApiKey: '' };
@@ -12,6 +13,8 @@ function installSettingsMock() {
   let blacklist: string[] = [];
   browser.__TAURI_INTERNALS__ = {
     invoke: async (name: string, args: { config?: unknown; item?: { entity: string; domain: string }; entity?: string; domain?: string }) => {
+      if (name === 'theme_load') return { version: 1, mode: 'light' };
+      if (name === 'theme_save') return args.config;
       browser.settingsCalls.push(name);
       if (name === 'pd_load') return structuredClone(prompt);
       if (name === 'tl_load_config') return structuredClone(tasks);

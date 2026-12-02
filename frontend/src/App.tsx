@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { modules } from './modules';
+import { ThemeControl } from './theme/ThemeControl';
 import { IconButton } from './components/IconButton';
 import { SettingsDialog } from './components/settings/SettingsDialog';
 
@@ -33,7 +34,7 @@ export function App() {
       <div className="sidebar-tools" role="group" aria-label="全局工具"><IconButton icon="settings" label="设置" aria-haspopup="dialog"
         aria-expanded={settings !== null} aria-keyshortcuts={navigator.platform.includes('Mac') ? 'Meta+,' : 'Control+,'}
         title={`设置（${settingsShortcut}）`} onClick={(event) => { event.currentTarget.focus(); openSettings(); }}
-      /></div>
+      /><ThemeControl /></div>
     </aside>
     {modules.map(({ id, Component }) => visited.has(id) && <div key={id} className="module-view" hidden={active !== id}><Component active={active === id && !settings} /></div>)}
     {settings && <SettingsDialog initial={settings} onSelect={setLastSettings} onClose={() => setSettings(null)} />}

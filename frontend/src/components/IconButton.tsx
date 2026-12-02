@@ -1,10 +1,10 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 import { Icon } from './Icon';
 import type { IconName } from './icon-paths';
 import './IconButton.css';
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
-  icon: IconName; label: string; compact?: boolean; primary?: boolean; danger?: boolean; busy?: boolean;
+  ref?: Ref<HTMLButtonElement>; icon: IconName; label: string; compact?: boolean; primary?: boolean; danger?: boolean; busy?: boolean;
 };
 
 export function IconButton({ icon, label, compact = false, primary = false, danger = false, busy = false, className = '', type = 'button', title, disabled,

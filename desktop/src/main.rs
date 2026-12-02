@@ -5,11 +5,13 @@ mod model_client;
 mod prompt_debug;
 mod quick_commands;
 mod task_list;
+mod theme;
 
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            theme::setup(app)?;
             quick_commands::setup(app)?;
             prompt_debug::setup(app)?;
             task_list::setup(app)?;
@@ -17,6 +19,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            theme::theme_load,
+            theme::theme_save,
             agent_search::search_run,
             agent_search::search_export_markdown,
             agent_search::search_open_url,
