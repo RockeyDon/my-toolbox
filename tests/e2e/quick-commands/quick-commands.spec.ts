@@ -116,6 +116,61 @@ test('toolbar follows the light workspace and starts with empty configuration', 
   await expect(page.locator('.qc-output-panel')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
 
+test('Shell 选择浮层展开不改变命令区和输出区布局', async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 540 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '快捷命令', exact: true }).click();
+  const selector = page.getByRole('group', { name: '选择执行 Shell' });
+  await expect(selector).toBeVisible();
+  const grid = page.locator('.command-grid');
+  const output = page.locator('.qc-output-panel');
+  const gridBounds = await grid.boundingBox();
+  const outputBounds = await output.boundingBox();
+  await selector.locator('summary').click();
+  const options = selector.locator('.shell-options');
+  await expect(options).toBeVisible();
+  await expect(options).toHaveCSS('position', 'absolute');
+  expect(await grid.boundingBox()).toEqual(gridBounds);
+  expect(await output.boundingBox()).toEqual(outputBounds);
+  const optionsBounds = await options.boundingBox();
+  const selectorBounds = await selector.boundingBox();
+  expect(optionsBounds!.y).toBeGreaterThanOrEqual(selectorBounds!.y + selectorBounds!.height);
+  expect(optionsBounds!.x + optionsBounds!.width).toBeLessThanOrEqual(760);
+  expect(optionsBounds!.y + optionsBounds!.height).toBeLessThanOrEqual(540);
+  await page.getByRole('button', { name: '手动添加…' }).click();
+  await expect(page.getByRole('dialog', { name: '手动添加 Shell' })).toBeVisible();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`Shell 选择器在 ${theme} 主题下保持长名称和路径紧凑`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 760, height: 540 });
+    await page.goto('/');
+    await page.evaluate(() => {
+      const browser = window as unknown as { mockConfig: { shells: Record<string, unknown> } };
+      browser.mockConfig.shells.selectedId = 'custom';
+      browser.mockConfig.shells.discovered = [{ id: 'bash', name: 'bash', path: '/bin/bash', kind: 'posix' }];
+      browser.mockConfig.shells.manual = [{ id: 'custom', name: '用于项目开发的自定义命令行环境名称很长',
+        path: '/Users/developer/projects/custom-shell-environments/very-long-directory/bin/zsh', kind: 'posix' }];
+    });
+    await page.getByRole('button', { name: '快捷命令', exact: true }).click();
+    const selector = page.getByRole('group', { name: '选择执行 Shell' });
+    await expect(selector).toBeVisible();
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    const trigger = selector.locator('summary');
+    expect((await trigger.boundingBox())!.width).toBeLessThanOrEqual(280);
+    await expect(trigger).toHaveAttribute('title', /用于项目开发.*\n\/Users\/developer/);
+    await trigger.click();
+    const options = selector.locator('.shell-options');
+    await expect(options).toHaveCSS('width', '320px');
+    const selected = options.locator('.shell-choice[aria-pressed="true"]');
+    await expect(selected).toHaveCSS('border-top-width', '0px');
+    await expect(selected.locator('small')).toHaveCSS('white-space', 'nowrap');
+    expect(await selected.locator('small').evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    expect(await options.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`shell-selector-${theme}.png`) });
+  });
+}
+
 test('command editing, keyboard sorting and output tabs fit the minimum window', async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 540 });
   await page.goto('/');

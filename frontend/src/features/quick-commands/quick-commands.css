@@ -16,12 +16,36 @@
 .command-actions { display: flex; align-items: center; gap: 1px; padding-right: 4px; }
 .command-actions .ui-icon-button { color: var(--color-text-disabled); }
 .shell-selector { position: relative; max-width: 100%; }
-.shell-selector > summary { list-style: none; display: flex; gap: 16px; align-items: center; cursor: pointer; }
-.shell-options { width: 360px; max-width: calc(100vw - 200px); max-height: 380px; overflow: auto; }
+.shell-selector > summary { list-style: none; display: flex; gap: 8px; align-items: center; max-width: 280px; cursor: pointer; }
+.shell-selector > summary::-webkit-details-marker { display: none; }
+.shell-trigger-caption { color: var(--color-text-hint); flex-shrink: 0; }
+.shell-trigger-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell-selector > summary > svg { color: var(--color-icon); }
+.shell-selector[open] > summary { border-color: var(--color-border-focus); }
+.shell-selector[open] > summary > svg { transform: rotate(180deg); }
+.shell-options { position: absolute; top: calc(100% + 4px); right: 0; z-index: 1000; width: 320px; max-width: calc(100vw - 200px);
+  max-height: min(380px, calc(100dvh - 80px)); overflow: auto; padding: 4px; background: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: 8px; box-shadow: 0 10px 30px var(--color-shadow-popover); }
 .shell-options hr { border: 0; border-top: 1px solid var(--color-divider); margin: 5px 0; }
-.shell-option { display: flex; align-items: center; min-width: 0; }
-.shell-option > button:first-child { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.shell-option small { display: block; font-size: 10px; color: var(--color-text-hint); overflow: hidden; text-overflow: ellipsis; }
+.shell-option { display: flex; align-items: center; min-width: 0; border-radius: 5px; padding-right: 4px; }
+.shell-option.selected { background: var(--color-selected); }
+.shell-option:hover { background: var(--color-hover); }
+.shell-choice { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; padding: 8px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--color-text-secondary); text-align: left; font-size: 12px; }
+.shell-check { display: flex; justify-content: center; width: 16px; flex-shrink: 0; color: var(--color-primary-text); }
+.shell-choice-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.shell-choice-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.shell-choice-heading > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell-option.selected .shell-choice-heading > span:first-child { color: var(--color-primary-text); font-weight: 550; }
+.shell-unavailable { flex-shrink: 0; font-size: 11px; color: var(--color-danger); }
+.shell-option small { display: block; font-size: 11px; color: var(--color-text-hint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: 'SFMono-Regular', Menlo, monospace; }
+.shell-choice:disabled { color: var(--color-text-disabled); }
+.shell-actions { display: flex; justify-content: space-between; gap: 8px; }
+.shell-actions > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 10px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--color-text-muted); font-size: 12px; }
+.shell-actions > button:hover:not(:disabled) { background: var(--color-hover); color: var(--color-primary-text); }
+.shell-actions > button:disabled { color: var(--color-text-disabled); }
 .qc-output-panel { display: flex; flex-direction: column; flex: 1; min-height: 220px; min-width: 0; border: 1px solid var(--color-border); border-radius: 8px;
   overflow: hidden; background: var(--color-surface); }
 .qc-tab-bar { display: flex; flex-shrink: 0; min-height: 40px; background: var(--color-bg); border-bottom: 1px solid var(--color-border-sidebar); }
