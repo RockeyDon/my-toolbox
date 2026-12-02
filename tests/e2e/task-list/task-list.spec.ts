@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installTaskMock } from './task-list-mock';
+import { expectImeProtected } from '../ime-helpers';
 
 test.beforeEach(async ({ page }) => { await page.addInitScript(installTaskMock); await page.goto('/');
   await page.getByRole('button', { name: '任务清单', exact: true }).click(); });
@@ -11,6 +12,33 @@ async function expand(page: Page, id = 'b') {
 async function flag(page: Page, name: 'failRecognition' | 'deferRecognition' | 'failLoad', value = true) {
   await page.evaluate(({ name, value }) => { (window as unknown as { taskMock: Record<string, unknown> }).taskMock[name] = value; }, { name, value });
 }
+
+test('输入法确认不新建、不保存原地编辑、不提交随手写', async ({ page }) => {
+  await page.getByRole('button', { name: /新建任务/ }).click();
+  const title = page.getByRole('textbox', { name: '任务标题' }); await title.fill('中文任务');
+  await expectImeProtected(title, async () => { await expect(title).toBeVisible(); await expect(page.locator('.tl-task-title')).not.toContainText(['中文任务']); });
+  await title.press('Enter'); await expect(title).toHaveCount(0);
+  await card(page, 'b').locator('.tl-task-title').dblclick();
+  const edit = page.getByRole('textbox', { name: '编辑任务标题' }); await edit.fill('中文编辑');
+  await expectImeProtected(edit, async () => { await expect(edit).toBeVisible(); }, false);
+  await edit.press('Escape'); await expect(edit).toHaveCount(0); await expect(card(page, 'b').locator('.tl-task-title')).toHaveText('整理文档');
+  await card(page, 'b').locator('.tl-task-title').dblclick(); await edit.fill('中文编辑'); await edit.press('Enter');
+  await expect(card(page, 'b').locator('.tl-task-title')).toHaveText('中文编辑');
+  const capture = page.getByRole('textbox', { name: '随手写', exact: true }); await capture.fill('中文随手写');
+  await expectImeProtected(capture, async () => { await expect(page.locator('.tl-capture-title')).toHaveCount(0); });
+  await capture.press('Shift+Enter'); await expect(capture).toHaveValue('中文随手写\n');
+  await capture.press('Enter'); await expect(page.locator('.tl-capture-title')).toBeVisible();
+});
+
+test('搜索输入法确认不选择结果，方向键、Enter 和 Escape 保持原行为', async ({ page }) => {
+  await page.getByRole('button', { name: /搜索任务和记录/ }).click();
+  const dialog = page.getByRole('dialog', { name: '搜索任务和记录' }); const input = dialog.getByRole('textbox');
+  await input.fill('[v1]'); await expect(dialog.getByRole('option').first()).toBeVisible();
+  await expectImeProtected(input, async () => { await expect(dialog).toBeVisible(); }, false);
+  await input.press('ArrowDown'); await expect(dialog.locator('[aria-selected=true]')).toHaveCount(1);
+  await input.press('ArrowUp'); await input.press('Enter'); await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: /搜索任务和记录/ }).click(); await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0);
+});
 
 test('新建置顶，写入和勾选保留顺序，拖动才改变顺序', async ({ page }) => {
   await page.getByRole('button', { name: /新建任务/ }).click();

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installSearchMock } from './agent-search-mock';
+import { expectImeProtected } from '../ime-helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(installSearchMock); await page.goto('/');
@@ -12,6 +13,21 @@ async function send(page: Page, text: string) {
 }
 const users = (page: Page) => page.getByRole('article', { name: '用户消息' });
 const assistants = (page: Page) => page.getByRole('article', { name: '助手消息' });
+
+test('输入法确认不发送，普通 Enter 发送且 Shift+Enter 换行', async ({ page }) => {
+  const input = page.getByRole('textbox', { name: '输入问题' });
+  await input.fill('中文问题');
+  await expectImeProtected(input, async () => { await expect(users(page)).toHaveCount(0); await expect(input).toHaveValue('中文问题'); });
+  await input.press('Shift+Enter'); await expect(input).toHaveValue('中文问题\n');
+  await input.press('Enter'); await expect(users(page)).toContainText('中文问题');
+  await expect(page.getByRole('button', { name: '停止', exact: true })).toHaveCount(0);
+  await users(page).getByRole('button', { name: '修改', exact: true }).click();
+  const edit = page.getByRole('textbox', { name: '修改消息' }); await edit.fill('修改后的中文');
+  await expectImeProtected(edit, async () => { await expect(edit).toBeVisible(); await expect(users(page)).toHaveCount(1); });
+  await edit.press('Shift+Enter'); await expect(edit).toHaveValue('修改后的中文\n');
+  await page.getByRole('button', { name: '发送修改', exact: true }).click();
+  await expect(edit).toHaveCount(0); await expect(users(page)).toContainText('修改后的中文');
+});
 
 for (const [request, summary] of [['native-read', '原生读取成功'], ['fetch-fallback', '原生失败后 DeepSeek 成功'], ['fetch-failed', '原生与 DeepSeek 均失败']]) {
   test(`网页读取诊断与导出：${summary}`, async ({ page }) => {

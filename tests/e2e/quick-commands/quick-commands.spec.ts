@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectImeProtected } from '../ime-helpers';
 
 function installMock() {
   const browser = window as unknown as {
@@ -84,6 +85,26 @@ function installMock() {
 }
 
 test.beforeEach(async ({ page }) => { await page.addInitScript(installMock); });
+
+test('命令和 Shell 表单的输入法 Enter 不保存，普通 Enter 仍保存', async ({ page }) => {
+  await page.goto('/'); await page.getByRole('button', { name: '快捷命令', exact: true }).click();
+  await page.getByRole('button', { name: '添加命令', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '添加命令' }); const name = dialog.getByLabel('名称');
+  await name.fill('中文命令'); const command = dialog.getByRole('textbox', { name: '命令' }); await command.fill('echo hello');
+  const unchanged = async () => {
+    await expect(dialog).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { mockConfig: { commands: unknown[] } }).mockConfig.commands)).toHaveLength(0);
+  };
+  await expectImeProtected(name, unchanged); await expectImeProtected(command, unchanged);
+  await command.press('Shift+Enter'); await expect(command).toHaveValue('echo hello\n');
+  await name.press('Enter'); await expect(dialog).toHaveCount(0); await expect(page.getByRole('button', { name: '中文命令', exact: true })).toBeVisible();
+  await page.getByRole('group', { name: '选择执行 Shell' }).locator('summary').click();
+  await page.getByRole('button', { name: '手动添加…' }).click();
+  const shell = page.getByRole('dialog', { name: '手动添加 Shell' }); const shellName = shell.getByLabel('显示名称（可选）');
+  await shellName.fill('中文终端'); await shell.getByRole('textbox', { name: '可执行文件' }).fill('/bin/zsh');
+  await expectImeProtected(shellName, async () => { await expect(shell).toBeVisible(); });
+  await shellName.press('Enter'); await expect(shell).toHaveCount(0);
+});
 
 test('toolbar follows the light workspace and starts with empty configuration', async ({ page }) => {
   await page.goto('/');

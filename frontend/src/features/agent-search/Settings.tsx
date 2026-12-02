@@ -1,4 +1,5 @@
 import { IconButton } from '../../components/IconButton';
+import { useImeGuard } from '../../components/useImeGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useConfigStore } from '../../components/settings/config-store';
 import type { SettingsContentProps } from '../../components/settings/types';
@@ -22,6 +23,7 @@ export function Settings(props: SettingsContentProps) {
 }
 
 function SettingsContent({ config, disabled, onChange }: SettingsContentProps & { config: Config }) {
+  const ruleIme = useImeGuard(); const domainIme = useImeGuard();
   const [tab, setTab] = useState('model');
   const [draft, setDraft] = useState<Draft>({ config, officials: [], blacklist: [] });
   const [baseline, setBaseline] = useState(draft);
@@ -113,7 +115,7 @@ function SettingsContent({ config, disabled, onChange }: SettingsContentProps & 
         {!editingRule && <button className="button as-add-rule" disabled={unavailable} onClick={() => {
           setItem(emptyOfficial()); setOriginal(null); setEditingRule(true);
         }}><Icon name="plus" />添加站点</button>}</div>
-      {editingRule && <form className="as-rule-editor" onSubmit={(event) => { event.preventDefault(); stageOfficial(); }}>
+      {editingRule && <form {...ruleIme.formProps} className="as-rule-editor" onSubmit={(event) => { event.preventDefault(); stageOfficial(); }}>
         <div className="as-rule-editor-heading"><strong>{original ? '编辑站点' : '添加站点'}</strong></div>
         <div className="as-model-fields"><label>实体名称<input required disabled={unavailable} value={item.entity} placeholder="例如：Redis" autoFocus
           onChange={(event) => setItem({ ...item, entity: event.target.value })} /></label>
@@ -135,7 +137,7 @@ function SettingsContent({ config, disabled, onChange }: SettingsContentProps & 
     </section>}
     {tab === 'blacklist' && <section className="as-rules-section settings-scroll">
       <div className="as-rules-heading"><div><h2>黑名单 <span>{draft.blacklist.length}</span></h2><p>跳过这些域名及其子域名的搜索结果。</p></div></div>
-      <form className="as-domain-add" onSubmit={(event) => { event.preventDefault(); stageDomain(); }}>
+      <form {...domainIme.formProps} className="as-domain-add" onSubmit={(event) => { event.preventDefault(); stageDomain(); }}>
         <input aria-label="屏蔽域名" required disabled={unavailable} value={domain} placeholder="输入要屏蔽的域名，例如 example.com"
           onChange={(event) => setDomain(event.target.value)} />
         <button className="button as-add-rule" disabled={unavailable || !domain.trim()}><Icon name="plus" />添加域名</button></form>

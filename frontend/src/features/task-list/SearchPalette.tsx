@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { IconButton } from '../../components/IconButton';
+import { useImeGuard } from '../../components/useImeGuard';
 import { shortDate } from './dates';
 import * as api from './api';
 import type { Filter, SearchHit } from './types';
@@ -18,6 +19,7 @@ export function SearchPalette({ onClose, locate }: { onClose: () => void; locate
   const [query, setQuery] = useState(''); const [filter, setFilter] = useState<Filter>('all'); const [hits, setHits] = useState<SearchHit[]>([]);
   const [active, setActive] = useState(0); const [error, setError] = useState(''); const [pending, setPending] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const ime = useImeGuard();
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
@@ -30,8 +32,8 @@ export function SearchPalette({ onClose, locate }: { onClose: () => void; locate
   const choose = (hit: SearchHit, keep = false) => { locate(hit.taskId, hit.lineId); if (!keep) onClose(); };
   return <Modal title="搜索任务和记录" onCancel={onClose} className="tl-search-dialog">
     <IconButton icon="close" compact className="tl-search-close" label="关闭搜索" onClick={onClose} />
-    <div onKeyDown={(event) => {
-      if (event.nativeEvent.isComposing) return;
+    <div onCompositionStart={ime.onCompositionStart} onCompositionEnd={ime.onCompositionEnd} onKeyDown={(event) => {
+      if (ime.shouldIgnoreKey(event)) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault();
         setActive((index) => Math.max(0, Math.min(hits.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))); }
       if (event.key === 'Enter' && hits[active]) { event.preventDefault(); choose(hits[active], event.metaKey || event.ctrlKey); }

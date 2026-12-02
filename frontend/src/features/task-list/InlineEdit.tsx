@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useImeGuard } from './useImeGuard';
+import { useImeGuard } from '../../components/useImeGuard';
 
 export function InlineEdit({ initial, label, multiline = false, onSave, onClose }: {
   initial: string; label: string; multiline?: boolean; onSave: (text: string) => Promise<boolean>; onClose: () => void;

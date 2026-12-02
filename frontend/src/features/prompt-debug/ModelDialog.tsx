@@ -1,5 +1,6 @@
 import { Icon } from '../../components/Icon';
 import { IconButton } from '../../components/IconButton';
+import { useImeGuard } from '../../components/useImeGuard';
 import { useState } from 'react';
 import type { SettingsContentProps } from '../../components/settings/types';
 import { useSettingsSection } from '../../components/settings/useSettingsSection';
@@ -13,6 +14,7 @@ export function ModelDialog({ config, onSave, disabled, onChange }: SettingsCont
   config: Config; onSave: (config: Config) => Promise<Config>;
 }) {
   const [models, setModels] = useState(config.models);
+  const ime = useImeGuard();
   const [saved, setSaved] = useState(config.models);
   const [editing, setEditing] = useState<ModelConfig | null>(() => config.models.length ? null : blank());
   const [baseline, setBaseline] = useState(() => JSON.stringify(editing));
@@ -46,7 +48,7 @@ export function ModelDialog({ config, onSave, disabled, onChange }: SettingsCont
   });
   const update = (patch: Partial<ModelConfig>) => setEditing((current) => current && { ...current, ...patch });
   return <div className="settings-content">
-    {editing ? <form onSubmit={(event) => { event.preventDefault(); finishEditing(); }}>
+    {editing ? <form {...ime.formProps} onSubmit={(event) => { event.preventDefault(); finishEditing(); }}>
       <div className="settings-scroll"><h4>{models.some((model) => model.id === editing.id) ? '编辑模型' : '添加模型'}</h4>
         <div className="pd-fields">
           <label className="wide">名称<input autoFocus value={editing.name} placeholder="如 GPT-4.1" disabled={disabled}

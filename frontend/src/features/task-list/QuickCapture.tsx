@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Select } from '../../components/Select';
 import * as api from './api';
 import type { Capture, Task } from './types';
-import { useImeGuard } from './useImeGuard';
+import { useImeGuard } from '../../components/useImeGuard';
 import { InlineEdit } from './InlineEdit';
 export function QuickCapture({ tasks, onSaved, notify }: {
   tasks: Task[]; onSaved: (taskId: string) => Promise<void>; notify: (message: string) => void;
@@ -72,9 +72,8 @@ export function QuickCapture({ tasks, onSaved, notify }: {
         <button className="tl-text-button" disabled={saving} onClick={cancel}>取消</button>
       </div>
     </div>}
-    <form onSubmit={(event) => { event.preventDefault(); if (capture) void confirm(); else void submit(); }}>
+    <form {...ime.formProps} onSubmit={(event) => { event.preventDefault(); if (capture) void confirm(); else void submit(); }}>
       <span className="tl-capture-label">随手写</span><textarea ref={input} aria-label="随手写" placeholder="写一句，模型帮你找到任务…" rows={1} value={text} disabled={saving}
-        onCompositionStart={ime.onCompositionStart} onCompositionEnd={ime.onCompositionEnd}
         onChange={(event) => { cancel(); setText(event.target.value); }} onKeyDown={(event) => {
           if (ime.shouldIgnoreKey(event)) return;
           if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (capture) void confirm(); else void submit(); }

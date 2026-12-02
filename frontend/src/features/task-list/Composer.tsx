@@ -1,6 +1,6 @@
 import { IconButton } from '../../components/IconButton';
 import { useState, type KeyboardEvent } from 'react';
-import { useImeGuard } from './useImeGuard';
+import { useImeGuard } from '../../components/useImeGuard';
 export function Composer({ placeholder, onSubmit, initial = '', label, onCancel }: {
   placeholder: string; onSubmit: (text: string) => Promise<boolean>; initial?: string; label?: string; onCancel?: () => void;
 }) {
@@ -15,9 +15,9 @@ export function Composer({ placeholder, onSubmit, initial = '', label, onCancel 
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); }
     if (event.key === 'Escape') { event.stopPropagation(); onCancel?.(); }
   };
-  return <form className="tl-composer" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+  return <form {...ime.formProps} className="tl-composer" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     <textarea aria-label={label ?? placeholder} value={text} placeholder={placeholder} rows={text.includes('\n') ? 3 : 1} disabled={busy}
-      onChange={(event) => setText(event.target.value)} onCompositionStart={ime.onCompositionStart} onCompositionEnd={ime.onCompositionEnd} onKeyDown={key} />
+      onChange={(event) => setText(event.target.value)} onKeyDown={key} />
     <IconButton type="submit" icon="plus" compact label="保存输入" busy={busy} disabled={!text.trim()} />
     {onCancel && <IconButton icon="close" compact label="取消输入" onClick={onCancel} />}
   </form>;

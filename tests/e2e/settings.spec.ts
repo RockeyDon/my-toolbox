@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { iconPaths } from '../../frontend/src/components/icon-paths';
+import { expectImeProtected } from './ime-helpers';
 
 function installSettingsMock() {
   const browser = window as unknown as { __TAURI_INTERNALS__: Record<string, unknown>; settingsCalls: string[]; failSettingsSave: boolean; slowSettingsSave: boolean };
@@ -49,6 +50,22 @@ async function fillModel(page: Page) {
   await dialog.getByLabel('API Key', { exact: true }).fill('test-key');
   await dialog.getByLabel('Model', { exact: true }).fill('test-model');
 }
+
+test('模型、站点规则和域名表单不会被输入法 Enter 提交', async ({ page }) => {
+  await page.getByRole('button', { name: '设置', exact: true }).click(); const dialog = dialogFor(page);
+  const name = dialog.getByLabel('名称'); await name.fill('中文模型'); await fillModel(page);
+  await expectImeProtected(name, async () => { await expect(name).toBeVisible(); await expect(dialog.getByRole('radiogroup')).toHaveCount(0); });
+  await name.press('Enter'); await expect(dialog.getByRole('radio', { name: /中文模型/ })).toBeVisible();
+  await category(page, '智能搜索'); await dialog.getByRole('tab', { name: '官方站点' }).click();
+  await dialog.getByRole('button', { name: '添加站点', exact: true }).click();
+  const entity = dialog.getByLabel('实体名称'); await entity.fill('中文站点'); await dialog.getByLabel('官方域名').fill('example.com');
+  await expectImeProtected(entity, async () => { await expect(entity).toBeVisible(); await expect(dialog.locator('.as-rule-list .as-rule')).toHaveCount(0); });
+  await entity.press('Enter'); await expect(entity).toHaveCount(0); await expect(dialog.locator('.as-rule-list')).toContainText('中文站点');
+  await dialog.getByRole('tab', { name: '黑名单' }).click(); const domain = dialog.getByLabel('屏蔽域名'); await domain.fill('blocked.example');
+  await expectImeProtected(domain, async () => { await expect(domain).toHaveValue('blocked.example'); await expect(dialog.locator('.as-rule')).toHaveCount(0); });
+  await domain.press('Enter'); await expect(domain).toHaveValue(''); await expect(dialog.locator('.as-rule')).toContainText('blocked.example');
+  expect(await writes(page)).toEqual([]);
+});
 
 test('单一左下图标入口、跨模块快捷键与未访问模块配置', async ({ page }, testInfo) => {
   const entry = page.getByRole('button', { name: '设置', exact: true });

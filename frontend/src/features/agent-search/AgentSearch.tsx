@@ -1,4 +1,5 @@
 import { IconButton } from '../../components/IconButton';
+import { useImeGuard } from '../../components/useImeGuard';
 import { useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -12,6 +13,7 @@ import type { Conversation, Message } from './types';
 import './agent-search.css';
 
 export function AgentSearch({ active = true }: { active?: boolean }) {
+  const ime = useImeGuard(); const editIme = useImeGuard();
   const [tree, setTree] = useState(emptyConversation); const treeRef = useRef(tree);
   const { config, error: configError } = useConfigStore(api.configStore);
   const [draft, setDraft] = useState(''); const [editing, setEditing] = useState<string | null>(null); const [editText, setEditText] = useState('');
@@ -102,7 +104,7 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
           onKeyDown={(event) => { if (selecting && event.target === event.currentTarget && event.key === ' ') { event.preventDefault(); choose(message, event.shiftKey); } }}>
           {selecting && selected.has(message.id) && <span className="as-selection-mark" aria-hidden="true"><Icon name="check" /></span>}
           {message.role === 'assistant' && <Process message={message} openUrl={openUrl} />}
-          {editing === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(editText, message.id); }}>
+          {editing === message.id ? <form {...editIme.formProps} onSubmit={(event) => { event.preventDefault(); void send(editText, message.id); }}>
             <div className="as-edit-field"><span aria-hidden="true">{editText || ' '}{'\u200b'}</span>
               <textarea className="as-editor" aria-label="修改消息" value={editText} onChange={(event) => setEditText(event.target.value)} autoFocus /></div>
             <div className="as-edit-actions"><IconButton icon="close" compact type="button" className="as-icon-button as-edit-cancel" title="取消修改" label="取消修改"
@@ -136,9 +138,9 @@ export function AgentSearch({ active = true }: { active?: boolean }) {
         .map((node) => `## ${node.role === 'user' ? '用户' : '助手'}\n\n${node.text}`).join('\n\n'))}>复制选中</button>
       <button className="button" disabled={!selected.size || running} onClick={() => remove(selected)}>删除选中</button>
       <button className="button" onClick={() => { setSelecting(false); setSelected(new Set()); }}>取消</button></div></div>}
-    <form className="as-composer" onSubmit={(event) => { event.preventDefault(); if (!running) void send(draft); }}>
+    <form {...ime.formProps} className="as-composer" onSubmit={(event) => { event.preventDefault(); if (!running) void send(draft); }}>
       <textarea aria-label="输入问题" placeholder="输入问题…" value={draft} disabled={editing !== null} onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+        onKeyDown={(event) => { if (ime.shouldIgnoreKey(event)) return; if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault(); if (!running && !editing) void send(draft); } }} />
       <div className="as-send-row"><small>{!config?.modelProfile ? '请先配置模型' : 'Enter 发送 · Shift+Enter 换行'}</small>
         {running ? <IconButton icon="stop" primary label="停止" onClick={() => void report(() => api.stop(requestId.current!))} />

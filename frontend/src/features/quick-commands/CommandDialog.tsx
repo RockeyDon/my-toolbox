@@ -3,6 +3,7 @@ import type { QuickCommand, Shell } from './types';
 import { pickShell } from './session';
 import { Select } from '../../components/Select';
 import { Modal } from '../../components/Modal';
+import { useImeGuard } from '../../components/useImeGuard';
 
 export function CommandDialog({ command, onSave, onCancel }: {
   command?: QuickCommand; onSave: (command: QuickCommand) => Promise<void>; onCancel: () => void;
@@ -11,8 +12,9 @@ export function CommandDialog({ command, onSave, onCancel }: {
   const [text, setText] = useState(command?.command ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const ime = useImeGuard();
   return <Modal title={command ? '编辑命令' : '添加命令'} onCancel={() => { if (!saving) onCancel(); }}>
-    <form onSubmit={async (event) => {
+    <form {...ime.formProps} onSubmit={async (event) => {
       event.preventDefault();
       if (!name.trim() || !text.trim()) { setError('名称和命令不可为空'); return; }
       setSaving(true); setError('');
@@ -29,6 +31,7 @@ export function CommandDialog({ command, onSave, onCancel }: {
 }
 
 export function ShellDialog({ shell, onSave, onCancel }: { shell?: Shell; onSave: (shell: Shell) => Promise<void>; onCancel: () => void }) {
+  const ime = useImeGuard();
   const [name, setName] = useState(shell?.name ?? '');
   const [path, setPath] = useState(shell?.path ?? '');
   const [kind, setKind] = useState<'posix' | 'fish'>(shell?.kind ?? 'posix');
@@ -41,7 +44,7 @@ export function ShellDialog({ shell, onSave, onCancel }: { shell?: Shell; onSave
     } catch (error) { setError(String(error)); }
   };
   return <Modal title={shell ? '编辑 Shell' : '手动添加 Shell'} onCancel={() => { if (!saving) onCancel(); }}>
-    <form onSubmit={async (event) => {
+    <form {...ime.formProps} onSubmit={async (event) => {
       event.preventDefault(); setError(''); setSaving(true);
       try { await onSave({ id: shell?.id ?? crypto.randomUUID(), name, path, kind }); }
       catch (error) { setError(String(error)); setSaving(false); }
