@@ -118,6 +118,28 @@ test('添加等待和记回音共用任务，回音不调用模型', async ({ pa
   expect(await page.evaluate(() => (window as unknown as { taskMock: { calls: string[] } }).taskMock.calls.filter((c) => c.includes('recognize')))).toEqual([]);
 });
 
+test('在等谁按任务分别记回音和结束等待', async ({ page }) => {
+  for (const taskId of ['a', 'b']) {
+    await expand(page, taskId);
+    await card(page, taskId).getByRole('button', { name: '在等谁', exact: true }).click();
+    const dialog = page.getByRole('dialog'); await dialog.getByRole('textbox').fill('小王');
+    await dialog.getByRole('textbox').press('Enter'); await dialog.getByRole('button', { name: '完成', exact: true }).click();
+  }
+  const person = page.locator('.tl-person').filter({ hasText: '小王' });
+  await expect(person.locator('.tl-person-entry')).toHaveCount(2);
+  const taskEntry = person.locator('.tl-person-entry').filter({ hasText: '整理文档' });
+  await taskEntry.getByRole('button', { name: '记回音' }).click();
+  await taskEntry.getByPlaceholder('记下 小王 的回音').fill('仅整理文档收到回复');
+  await taskEntry.getByPlaceholder('记下 小王 的回音').press('Enter');
+  await expect(card(page, 'b').getByText('仅整理文档收到回复', { exact: true })).toBeVisible();
+  await taskEntry.getByRole('button', { name: '结束等待' }).click();
+  await expect(taskEntry).toHaveCount(0);
+  await expect(person.locator('.tl-person-entry')).toHaveCount(1);
+  const ended = await page.evaluate(() => (window as unknown as { taskMock: { tasks: { id: string; waiting: { until: string | null }[] }[] } })
+    .taskMock.tasks.find((task) => task.id === 'b')!.waiting[0]!.until);
+  expect(ended).toBeTruthy();
+});
+
 test('完成确认、只读归档与撤销', async ({ page }) => {
   await expand(page, 'a'); await card(page, 'a').getByRole('button', { name: '完成', exact: true }).click();
   await page.getByRole('dialog', { name: '完成任务' }).getByRole('button', { name: '仍然完成' }).click();

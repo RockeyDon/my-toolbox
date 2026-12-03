@@ -102,10 +102,15 @@
 .tl-person.tl-due header > span:last-child { color: var(--color-warning); }
 .tl-avatar { width: 23px; height: 23px; border-radius: 50%; display: grid; place-items: center; color: var(--color-text-muted); background: var(--color-bg-muted); font-size: 12px;
   }
-.tl-person-task { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 4px 0 4px 29px; color: var(--color-text-subtle); font-size: 12px;
-  line-height: 1.5; }
+.tl-person-entry { min-width: 0; }
+.tl-person-task-row { display: flex; align-items: center; min-width: 0; }
+.tl-person-task { display: block; flex: 1; min-width: 0; overflow: hidden; border: 0; background: none; text-align: left; text-overflow: ellipsis; white-space: nowrap;
+  padding: 4px 0 4px 29px; color: var(--color-text-subtle); font-size: 12px; line-height: 1.5; }
 .tl-person-task:hover { color: var(--color-primary-text); }
-.tl-small { font-size: 12px; padding: 4px 9px; margin: 7px 0 0 29px; }
+.tl-person-actions { display: flex; flex-shrink: 0; gap: 6px; opacity: 0; transition: opacity 120ms ease; }
+.tl-person-entry:hover .tl-person-actions, .tl-person-entry:focus-within .tl-person-actions { opacity: 1; }
+.tl-person-action { border: 0; border-radius: 3px; padding: 2px 4px; background: color-mix(in srgb, var(--color-bg-muted) 35%, transparent); color: var(--color-text-muted); font-size: 11px; line-height: 1.5; white-space: nowrap; }
+.tl-person-action:hover { background: var(--color-hover); color: var(--color-primary-text); }
 .tl-person .tl-composer { margin-top: 8px; }
 .tl-person .select-trigger { width: 100%; margin-top: 5px; font-size: 12px; }
 .tl-person .tl-composer textarea { font-size: 12px; }
