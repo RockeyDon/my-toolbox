@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+pub const ABANDONED_AT: &str = "0001-01-01T00:00:00.000Z";
+
 pub type Result<T> = std::result::Result<T, String>;
 pub fn id() -> String {
     uuid::Uuid::new_v4().to_string()
@@ -150,6 +152,15 @@ pub enum Action {
     Complete {
         task_id: String,
     },
+    AbandonTask {
+        task_id: String,
+    },
+    AbandonLine {
+        line_id: String,
+    },
+    RestoreLine {
+        line_id: String,
+    },
     Restore {
         task_id: String,
     },
@@ -210,6 +221,7 @@ pub struct SearchHit {
     pub line_id: Option<String>,
     pub title: String,
     pub status: String,
+    pub done_at: Option<String>,
     pub text: String,
     pub at: String,
 }

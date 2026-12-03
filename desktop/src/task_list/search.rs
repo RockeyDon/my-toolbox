@@ -28,7 +28,7 @@ pub fn search(conn: &Connection, query: &str, filter: &str) -> Result<Vec<Search
             SELECT task_id,id line_id,text||char(10)||COALESCE(answer,'') text,created_at at FROM line WHERE kind='ask' AND answered_at IS NOT NULL",
     };
     let sql = format!(
-        "SELECT hit.task_id,hit.line_id,t.title,t.status,hit.text,hit.at FROM ({source}) hit
+        "SELECT hit.task_id,hit.line_id,t.title,t.status,t.done_at,hit.text,hit.at FROM ({source}) hit
         JOIN task t ON t.id=hit.task_id WHERE t.status IN ('active','done') AND {}",
         clauses.join(" AND ")
     );
@@ -40,8 +40,9 @@ pub fn search(conn: &Connection, query: &str, filter: &str) -> Result<Vec<Search
                 line_id: r.get(1)?,
                 title: r.get(2)?,
                 status: r.get(3)?,
-                text: r.get(4)?,
-                at: r.get(5)?,
+                done_at: r.get(4)?,
+                text: r.get(5)?,
+                at: r.get(6)?,
             })
         })
         .map_err(|e| e.to_string())?;

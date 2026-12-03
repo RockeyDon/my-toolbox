@@ -86,6 +86,40 @@ pub fn mutate(store: &mut Store, action: Action) -> Result<Mutation> {
             touch(&tx, &task.id, &at)?;
             invalidate.push(task.id);
         }
+        Action::AbandonLine { line_id: lid } => {
+            let task = owner(&tx, &lid)?;
+            let line = task
+                .lines
+                .iter()
+                .find(|line| line.id == lid)
+                .ok_or("行不存在")?;
+            if line.kind != Kind::Todo {
+                return Err("只能放弃待办".into());
+            }
+            if line.checked_at.is_some() {
+                return Err("只能放弃未完成的待办".into());
+            }
+            exec(
+                &tx,
+                "UPDATE line SET checked_at=? WHERE id=?",
+                params![ABANDONED_AT, lid],
+            )?;
+            touch(&tx, &task.id, &at)?;
+            invalidate.push(task.id);
+        }
+        Action::RestoreLine { line_id: lid } => {
+            let task = owner(&tx, &lid)?;
+            if !task.lines.iter().any(|line| {
+                line.id == lid
+                    && line.kind == Kind::Todo
+                    && line.checked_at.as_deref() == Some(ABANDONED_AT)
+            }) {
+                return Err("只能恢复已放弃的待办".into());
+            }
+            exec(&tx, "UPDATE line SET checked_at=NULL WHERE id=?", [&lid])?;
+            touch(&tx, &task.id, &at)?;
+            invalidate.push(task.id);
+        }
         Action::Answer {
             line_id: lid,
             answer,
@@ -234,10 +268,28 @@ pub fn mutate(store: &mut Store, action: Action) -> Result<Mutation> {
             ));
             invalidate.push(tid);
         }
+        Action::AbandonTask { task_id: tid } => {
+            let before = active(&tx, &tid)?;
+            let mut after = before.clone();
+            after.status = "done".into();
+            after.done_at = Some(ABANDONED_AT.into());
+            for wait in &mut after.waiting {
+                if wait.until.is_none() {
+                    wait.until = Some(at.clone());
+                }
+            }
+            exec(
+                &tx,
+                "UPDATE task SET status='done',done_at=? WHERE id=?",
+                params![ABANDONED_AT, tid],
+            )?;
+            save_waiting(&tx, &after)?;
+            invalidate.push(tid);
+        }
         Action::Restore { task_id: tid } => {
             let task = task(&tx, &tid)?;
             if task.status != "done" {
-                return Err("只能恢复已完成任务".into());
+                return Err("只能恢复已归档任务".into());
             }
             exec(
                 &tx,

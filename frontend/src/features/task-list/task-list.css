@@ -42,7 +42,10 @@
 .tl-date { color: var(--color-text-hint); font-size: 12px; line-height: 22.4px; white-space: nowrap; }
 .tl-line-menu { height: 23px; line-height: 23px; }
 .tl-line-closed { color: var(--color-text-subtle); }
+.tl-line-abandoned, .tl-line-abandoned .tl-marker { color: var(--color-danger); }
 .tl-strike { text-decoration: line-through; }
+.tl-abandoned { color: var(--color-danger); text-decoration: line-through; }
+.tl-abandoned-task .tl-task-title { color: var(--color-danger); text-decoration: line-through; }
 .tl-answer { color: var(--tl-green); }
 .tl-here { display: inline-block; vertical-align: middle; font-size: 11px; color: var(--tl-green); background: var(--color-selected); border-radius: 3px; padding: 0 5px;
   margin-left: 8px; }

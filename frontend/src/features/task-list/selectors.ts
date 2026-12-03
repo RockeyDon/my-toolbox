@@ -1,6 +1,6 @@
 import type { Line, Task, Waiting } from './types';
 import { addDays, dayNumber, daysAgo, weekStart } from './dates';
-import { thresholds } from './constants';
+import { ABANDONED_AT, thresholds } from './constants';
 export const waiting = (task: Task) => task.waiting.filter((item) => item.until === null);
 export const isSunk = (task: Task, now: Date) =>
   task.status === 'active' && daysAgo(task.touchedAt, now) >= (waiting(task).length ? thresholds.sink.waiting : thresholds.sink.mine);
@@ -14,11 +14,13 @@ export function partition(tasks: Task[], now: Date) {
   return {
     active, floating: active.filter((task) => !isSunk(task, now)),
     sunk: active.filter((task) => isSunk(task, now)).sort((a, b) => b.touchedAt.localeCompare(a.touchedAt) || manualOrder(a, b)),
-    done: tasks.filter((task) => task.status === 'done' && task.doneAt && new Date(task.doneAt) >= weekStart(now)).sort((a, b) => b.doneAt!.localeCompare(a.doneAt!)),
+    done: tasks.filter((task) => task.status === 'done' && task.doneAt && task.doneAt !== ABANDONED_AT
+      && new Date(task.doneAt) >= weekStart(now)).sort((a, b) => b.doneAt!.localeCompare(a.doneAt!)),
   };
 }
 export function activity(line: Line): string[] {
-  return [line.createdAt, ...(line.kind === 'todo' && line.checkedAt ? [line.checkedAt] : []), ...(line.kind === 'ask' && line.answeredAt ? [line.answeredAt] : [])];
+  return [line.createdAt, ...(line.kind === 'todo' && line.checkedAt && line.checkedAt !== ABANDONED_AT ? [line.checkedAt] : []),
+    ...(line.kind === 'ask' && line.answeredAt ? [line.answeredAt] : [])];
 }
 export function recentTask(tasks: Task[]): string | undefined {
   return tasks.filter((task) => task.status === 'active' && task.lines.length).map((task) => ({ id: task.id, at: task.lines.flatMap(activity).sort().at(-1)! }))
@@ -59,10 +61,11 @@ export function compress(task: Task): Block[] {
   task.lines.forEach((line, index) => {
     const protect = Math.abs(index - stop) <= 1 || (line.kind === 'todo' && !line.checkedAt) || (line.kind === 'ask' && !line.answeredAt);
     if (protect || (line.kind === 'ask' && line.answeredAt)) { blocks.push({ type: 'line', line }); return; }
-    const id = line.kind === 'todo' && line.checkedAt ? 'checked' : `old-${dayNumber(line.createdAt)}`;
+    const id = line.kind === 'todo' && line.checkedAt === ABANDONED_AT ? 'abandoned'
+      : line.kind === 'todo' && line.checkedAt ? 'checked' : `old-${dayNumber(line.createdAt)}`;
     const last = blocks.at(-1);
     if (last?.type === 'fold' && last.id === id) last.lines.push(line);
-    else blocks.push({ type: 'fold', id, label: id === 'checked' ? '已完成' : '更早', lines: [line] });
+    else blocks.push({ type: 'fold', id, label: id === 'checked' ? '已完成' : id === 'abandoned' ? '已放弃' : '更早', lines: [line] });
   });
   return blocks;
 }

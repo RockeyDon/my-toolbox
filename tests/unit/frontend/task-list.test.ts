@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, dayNumber, daysAgo, weekStart } from '../../../frontend/src/features/task-list/dates';
 import { activity, compress, fade, isSunk, partition, people, recentTask, summary, timeline } from '../../../frontend/src/features/task-list/selectors';
 import type { Line, Task } from '../../../frontend/src/features/task-list/types';
+import { ABANDONED_AT } from '../../../frontend/src/features/task-list/constants';
 
 const now = new Date(2026, 10, 27, 12);
 const at = (days = 0) => addDays(now, -days).toISOString();
@@ -37,6 +38,14 @@ describe('任务清单派生规则', () => {
     expect(groups.active.map((t) => t.id)).toEqual(['old', 'new', 'recent']);
     expect(groups.sunk.map((t) => t.id)).toEqual(['recent', 'old']);
     expect(groups.done.map((t) => t.id)).toEqual(['done']); expect(tasks).toEqual(before);
+  });
+  it('放弃任务和待办使用固定时间标记，且不计入本周完成或活动日期', () => {
+    const abandonedTask = task({ id: 'abandoned', status: 'done', doneAt: ABANDONED_AT });
+    const abandonedTodo = line('abandoned-todo', { kind: 'todo', checkedAt: ABANDONED_AT });
+    expect(partition([abandonedTask], now).done).toEqual([]);
+    expect(activity(abandonedTodo)).toEqual([at()]);
+    expect(timeline(task({ lines: [abandonedTodo] }), new Date(ABANDONED_AT), 1, false)[0]?.count).toBe(0);
+    expect(summary(task({ lines: [abandonedTodo, line('next', { kind: 'todo' })] }), now)).toBe('下一步：next');
   });
   it('回音重置无消息天数，完成和已结束等待不进等人面板', () => {
     const items = [task({ waiting: [wait()] }), task({ id: 'b', waiting: [{ ...wait(8), heardLineId: 'reply' }], lines: [line('reply', { createdAt: at(2) })] }),

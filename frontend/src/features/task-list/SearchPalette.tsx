@@ -3,6 +3,7 @@ import { Modal } from '../../components/Modal';
 import { IconButton } from '../../components/IconButton';
 import { useImeGuard } from '../../components/useImeGuard';
 import { shortDate } from './dates';
+import { ABANDONED_AT } from './constants';
 import * as api from './api';
 import type { Filter, SearchHit } from './types';
 const filters: { value: Filter; label: string }[] = [
@@ -45,7 +46,7 @@ export function SearchPalette({ onClose, locate }: { onClose: () => void; locate
       <div ref={list} className="tl-search-results" role="listbox" aria-label="搜索结果">
         {hits.map((hit, index) => <div key={`${hit.taskId}-${hit.lineId}`}>
           {(index === 0 || hits[index - 1]!.taskId !== hit.taskId) && <h3><Highlight text={hit.title} query={query} />
-            <small>{hit.status === 'done' ? '已完成' : '进行中'}</small></h3>}
+            <small>{hit.doneAt === ABANDONED_AT ? '已放弃' : hit.status === 'done' ? '已完成' : '进行中'}</small></h3>}
           <button className="tl-search-hit" role="option" aria-selected={index === active} onPointerMove={() => setActive(index)} onClick={() => choose(hit)}>
             <span><Highlight text={hit.text} query={query} /></span><time>{shortDate(hit.at)}</time>
           </button></div>)}

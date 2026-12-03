@@ -43,6 +43,8 @@ export function installTaskMock() {
         case 'editLine': line!.text = action.text; line!.editedAt = now; break;
         case 'changeKind': line!.kind = action.kind; break;
         case 'check': line!.checkedAt = action.checked ? now : null; break;
+        case 'abandonLine': line!.checkedAt = '0001-01-01T00:00:00.000Z'; break;
+        case 'restoreLine': line!.checkedAt = null; break;
         case 'answer': line!.answer = action.answer; line!.answeredAt = now; break;
         case 'moveLine': { const target = mock.tasks.find((t) => t.id === action.targetId)!;
           task.lines = task.lines.filter((l) => l.id !== action.lineId); line!.taskId = target.id; target.lines.push(line!); break; }
@@ -52,8 +54,10 @@ export function installTaskMock() {
         case 'endWaiting': task.waiting.filter((w) => w.name === action.name).forEach((w) => { w.until = now; }); break;
         case 'reply': { const line = makeLine(task.id, action.text); task.lines.push(line);
           task.waiting.filter((w) => w.name === action.name && !w.until).forEach((w) => { w.heardLineId = line.id; }); break; }
-        case 'complete': case 'delete': undo = structuredClone(mock.tasks);
-          if (action.type === 'complete') { task.status = 'done'; task.doneAt = now; } else task.deletedAt = now;
+        case 'complete': case 'abandonTask': case 'delete': undo = structuredClone(mock.tasks);
+          if (action.type === 'complete' || action.type === 'abandonTask') {
+            task.status = 'done'; task.doneAt = action.type === 'abandonTask' ? '0001-01-01T00:00:00.000Z' : now;
+          } else task.deletedAt = now;
           return result(task.id, null, 'undo-token');
         case 'restore': task.status = 'active'; task.doneAt = null; break;
         default: throw '未实现操作';

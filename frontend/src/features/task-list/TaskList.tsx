@@ -65,7 +65,7 @@ export function TaskList({ active = true }: { active?: boolean }) {
         try { await refresh(); } catch (e) {
           if (mounted.current) { setTasks(result.tasks); setLoadError(`内容已保存，重新加载失败：${String(e)}`); }
         }
-        if (result.token) notify(action.type === 'complete' ? '已完成' : '已删除', result.token);
+    if (result.token) notify(action.type === 'complete' ? '已完成' : '已删除', result.token);
         if (action.type === 'undo') setNotice(null);
         return result;
       } catch (e) { notify(String(e)); return null; }
@@ -130,7 +130,7 @@ export function TaskList({ active = true }: { active?: boolean }) {
     onDrag={(event) => startDrag(task.id, event)} locateLine={location?.taskId === task.id ? location.lineId : undefined} />;
   const waitingTask = tasks.find((task) => task.id === editingWaiting && task.status === 'active');
   const completedTask = tasks.find((task) => task.id === complete);
-  const oldArchive = tasks.find((task) => task.id === archive && task.status === 'done' && !groups.done.some((t) => t.id === task.id));
+  const oldArchive = tasks.find((task) => task.id === archive && task.status !== 'active' && !groups.done.some((t) => t.id === task.id));
   return <section ref={root} className="workspace task-list" aria-label="任务清单" data-active={active}>
     <header className="tl-heading"><div><h1>{view === 'list' ? '清单' : '时间轴'}</h1><p>{now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })}
       {' · '}浮在上面 {groups.floating.length} · 沉底 {groups.sunk.length}</p></div>
@@ -165,7 +165,7 @@ export function TaskList({ active = true }: { active?: boolean }) {
           if (Math.abs(drag.y - event.clientY) > 25) { drag.moved = true; setDoneOpen(drag.y > event.clientY); } }}
         onPointerCancel={() => { drawerDrag.current = null; }}>
         <span><Icon name="check" /> 已完成</span><span>本周 {groups.done.length} <Icon name="chevronDown" className={doneOpen ? '' : 'is-up'} /></span></button>
-        {doneOpen && <div className="tl-done-content">{groups.done.length ? groups.done.map(card) : <p className="tl-muted">本周还没有完成的任务</p>}</div>}
+      {doneOpen && <div className="tl-done-content">{groups.done.length ? groups.done.map(card) : <p className="tl-muted">本周还没有完成的任务</p>}</div>}
       </section>
     </section><WaitingPanel tasks={tasks} now={now} mutate={mutate} locate={locate} /></div>
       : <Timeline tasks={tasks} now={now} locate={locate} offset={offset} onOffset={setOffset} />}

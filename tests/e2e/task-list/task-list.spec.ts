@@ -13,6 +13,25 @@ async function flag(page: Page, name: 'failRecognition' | 'deferRecognition' | '
   await page.evaluate(({ name, value }) => { (window as unknown as { taskMock: Record<string, unknown> }).taskMock[name] = value; }, { name, value });
 }
 
+test('放弃待办用固定完成时间，清单红色划线并可恢复，时间轴不显示已勾选', async ({ page }) => {
+  await expand(page, 'a');
+  await page.getByRole('button', { name: '行菜单 验证安装包' }).click();
+  await page.getByRole('button', { name: '放弃这一行', exact: true }).click();
+  await expect(card(page, 'a')).toContainText('待办 1/1');
+  await expect(page.locator('#tl-line-line-1 .tl-line')).toHaveClass(/tl-line-abandoned/);
+  await expect(page.locator('#tl-line-line-1 .tl-abandoned')).toHaveCSS('text-decoration-line', 'line-through');
+  await page.getByRole('button', { name: '时间轴', exact: true }).click();
+  const activity = page.locator('.tl-timeline-row').filter({ hasText: '发布工具箱' }).locator('.tl-activity').first();
+  await activity.hover();
+  await expect(page.locator('.tl-timeline-tip')).toContainText('验证安装包');
+  await expect(page.locator('.tl-timeline-tip')).not.toContainText('已勾选');
+  await page.getByRole('button', { name: '清单', exact: true }).click();
+  await page.getByRole('button', { name: '行菜单 验证安装包' }).click();
+  await page.getByRole('button', { name: '恢复这一行', exact: true }).click();
+  await expect(card(page, 'a')).toContainText('待办 0/1');
+  await expect(page.locator('#tl-line-line-1 .tl-line')).not.toHaveClass(/tl-line-abandoned/);
+});
+
 test('输入法确认不新建、不保存原地编辑、不提交随手写', async ({ page }) => {
   await page.getByRole('button', { name: /新建任务/ }).click();
   const title = page.getByRole('textbox', { name: '任务标题' }); await title.fill('中文任务');
@@ -106,6 +125,15 @@ test('完成确认、只读归档与撤销', async ({ page }) => {
   await expect(card(page, 'a').getByText(/内容只读/)).toBeVisible(); await expect(card(page, 'a').getByRole('textbox')).toHaveCount(0);
   await expect(card(page, 'a').getByRole('checkbox')).toBeDisabled();
   await page.getByRole('button', { name: '撤销', exact: true }).click(); await expect(page.getByRole('textbox', { name: '写入 发布工具箱' })).toBeVisible();
+});
+
+test('放弃任务使用固定完成时间标记并排除本周统计', async ({ page }) => {
+  await card(page, 'a').getByRole('button', { name: '任务菜单 发布工具箱' }).click();
+  await card(page, 'a').getByRole('button', { name: '放弃任务' }).click();
+  const abandoned = await page.evaluate(() => (window as unknown as { taskMock: { tasks: { id: string; status: string; doneAt: string | null }[] } })
+    .taskMock.tasks.find((task) => task.id === 'a'));
+  expect(abandoned).toMatchObject({ status: 'done', doneAt: '0001-01-01T00:00:00.000Z' });
+  await expect(page.getByRole('button', { name: /已完成.*本周 0/ })).toBeVisible();
 });
 
 test('搜索特殊字符并定位旧归档，恢复后编辑', async ({ page }) => {

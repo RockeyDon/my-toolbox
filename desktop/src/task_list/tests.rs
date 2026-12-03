@@ -61,6 +61,148 @@ fn schema_foreign_keys_and_persistence() {
     assert!(Store::open(&f.path.join("data.sqlite")).is_err());
 }
 #[test]
+fn version_one_database_opens_without_rebuilding_or_losing_data() {
+    let path = std::env::temp_dir().join(format!("toolbox-task-list-migration-{}", id()));
+    std::fs::create_dir_all(&path).unwrap();
+    let database = path.join("data.sqlite");
+    let conn = rusqlite::Connection::open(&database).unwrap();
+    conn.execute_batch("PRAGMA foreign_keys=ON;
+        CREATE TABLE task (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL CHECK(length(trim(title))>0),
+            status TEXT NOT NULL CHECK(status IN ('active','done','deleted')), position INTEGER NOT NULL,
+            touched_at TEXT NOT NULL, stop_line_id TEXT REFERENCES line(id) ON DELETE SET NULL,
+            waiting TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, done_at TEXT, deleted_at TEXT);
+        CREATE TABLE line (
+            id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES task(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL CHECK(kind IN ('todo','note','ask')), text TEXT NOT NULL,
+            created_at TEXT NOT NULL, edited_at TEXT, checked_at TEXT, answer TEXT, answered_at TEXT);
+        CREATE INDEX idx_task_status_position ON task(status,position);
+        CREATE INDEX idx_line_task_created ON line(task_id,created_at);
+        INSERT INTO task(id,title,status,position,touched_at,waiting,created_at,done_at)
+            VALUES('task','旧任务','active',0,'now','[]','then',NULL);
+        INSERT INTO line(id,task_id,kind,text,created_at,checked_at)
+            VALUES('todo','task','todo','已勾选待办','then','checked');
+        UPDATE task SET stop_line_id='todo' WHERE id='task';
+        PRAGMA user_version=1;").unwrap();
+    drop(conn);
+    let migrated = Store::open(&database).unwrap();
+    let restored = task(&migrated.conn, "task").unwrap();
+    assert_eq!(restored.title, "旧任务");
+    assert_eq!(restored.lines[0].checked_at.as_deref(), Some("checked"));
+    assert_eq!(restored.stop_line_id.as_deref(), Some("todo"));
+    let version: u32 = migrated
+        .conn
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 1);
+    let violations: i64 = migrated
+        .conn
+        .query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(violations, 0);
+    drop(migrated);
+    let _ = std::fs::remove_dir_all(path);
+}
+#[test]
+fn task_and_todo_abandonment_can_be_restored_and_persists() {
+    let mut f = Fixture::new();
+    let tid = f.create("放弃任务");
+    let lid = f.line(&tid, "放弃待办");
+    mutate(
+        &mut f.store,
+        Action::ChangeKind {
+            line_id: lid.clone(),
+            kind: Kind::Todo,
+        },
+    )
+    .unwrap();
+    mutate(
+        &mut f.store,
+        Action::AbandonLine {
+            line_id: lid.clone(),
+        },
+    )
+    .unwrap();
+    let line = task(&f.store.conn, &tid).unwrap().lines.remove(0);
+    assert_eq!(line.checked_at.as_deref(), Some(ABANDONED_AT));
+    let reopened = Store::open(&f.path.join("data.sqlite")).unwrap();
+    assert_eq!(
+        task(&reopened.conn, &tid).unwrap().lines[0]
+            .checked_at
+            .as_deref(),
+        Some(ABANDONED_AT)
+    );
+    mutate(
+        &mut f.store,
+        Action::RestoreLine {
+            line_id: lid.clone(),
+        },
+    )
+    .unwrap();
+    assert!(task(&f.store.conn, &tid).unwrap().lines[0]
+        .checked_at
+        .is_none());
+    mutate(
+        &mut f.store,
+        Action::Check {
+            line_id: lid.clone(),
+            checked: true,
+        },
+    )
+    .unwrap();
+    let checked = task(&f.store.conn, &tid).unwrap().lines[0]
+        .checked_at
+        .clone()
+        .unwrap();
+    assert_ne!(checked, ABANDONED_AT);
+    assert!(mutate(
+        &mut f.store,
+        Action::AbandonLine {
+            line_id: lid.clone()
+        }
+    )
+    .is_err());
+    mutate(
+        &mut f.store,
+        Action::Check {
+            line_id: lid,
+            checked: false,
+        },
+    )
+    .unwrap();
+    mutate(
+        &mut f.store,
+        Action::AbandonTask {
+            task_id: tid.clone(),
+        },
+    )
+    .unwrap();
+    let abandoned = task(&f.store.conn, &tid).unwrap();
+    assert_eq!(abandoned.status, "done");
+    assert_eq!(abandoned.done_at.as_deref(), Some(ABANDONED_AT));
+    assert!(f
+        .store
+        .conn
+        .execute("UPDATE task SET status='abandoned' WHERE id=?", [&tid])
+        .is_err());
+    let reopened = Store::open(&f.path.join("data.sqlite")).unwrap();
+    assert_eq!(task(&reopened.conn, &tid).unwrap().status, "done");
+    assert_eq!(
+        task(&reopened.conn, &tid).unwrap().done_at.as_deref(),
+        Some(ABANDONED_AT)
+    );
+    mutate(
+        &mut f.store,
+        Action::Restore {
+            task_id: tid.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(task(&f.store.conn, &tid).unwrap().status, "active");
+}
+#[test]
 fn writes_keep_manual_order_and_drag_only_touches_dragged_task() {
     let mut f = Fixture::new();
     let a = f.create("A");

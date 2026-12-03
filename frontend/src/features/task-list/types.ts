@@ -15,6 +15,7 @@ export type Action =
   | { type: 'editLine'; lineId: string; text: string }
   | { type: 'changeKind'; lineId: string; kind: Kind }
   | { type: 'check'; lineId: string; checked: boolean }
+  | { type: 'abandonLine' | 'restoreLine'; lineId: string }
   | { type: 'answer'; lineId: string; answer: string }
   | { type: 'deleteLine'; lineId: string }
   | { type: 'moveLine'; lineId: string; targetId: string }
@@ -22,12 +23,12 @@ export type Action =
   | { type: 'addWaiting' | 'endWaiting'; taskId: string; name: string }
   | { type: 'reply'; taskId: string; name: string; text: string }
   | { type: 'reorder'; ids: string[]; draggedId: string }
-  | { type: 'complete' | 'restore' | 'delete'; taskId: string }
+  | { type: 'complete' | 'abandonTask' | 'restore' | 'delete'; taskId: string }
   | { type: 'undo'; token: string };
 export interface Mutation { tasks: Task[]; taskId: string | null; lineId: string | null; token: string | null }
 export type Target = { id: string } | { new_title: string };
 export interface Recognition { task: Target; lines: { kind: Kind; text: string }[]; waiting: string[] }
 export interface Capture { token: string; result: Recognition }
-export interface SearchHit { taskId: string; lineId: string | null; title: string; status: string; text: string; at: string }
+export interface SearchHit { taskId: string; lineId: string | null; title: string; status: string; doneAt: string | null; text: string; at: string }
 export type Filter = 'all' | 'task' | 'note' | 'answer';
 export type Mutate = (action: Action) => Promise<Mutation | null>;

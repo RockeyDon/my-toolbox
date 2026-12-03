@@ -6,6 +6,7 @@ import { useMenuDismiss } from './useMenuDismiss';
 import { Composer } from './Composer';
 import { TaskLine } from './TaskLine';
 import { age, shortDate } from './dates';
+import { ABANDONED_AT } from './constants';
 import { compress, fade, stopLine, summary, waiting } from './selectors';
 import type { Mutate, Task } from './types';
 
@@ -20,11 +21,12 @@ export function TaskCard({ task, tasks, now, expanded, onToggle, current, mutate
   useEffect(() => () => { if (clickTimer.current) clearTimeout(clickTimer.current); }, []);
   const todo = task.lines.filter((line) => line.kind === 'todo'); const checked = todo.filter((line) => line.checkedAt).length;
   const asks = task.lines.filter((line) => line.kind === 'ask' && !line.answeredAt).length;
-  const readonly = task.status === 'done'; const stop = stopLine(task);
+  const abandoned = task.doneAt === ABANDONED_AT; const readonly = task.status === 'done'; const stop = stopLine(task);
   const lineView = (line: Task['lines'][number]) => <TaskLine key={line.id} line={line} task={task} tasks={tasks} mutate={mutate} stopped={stop === line.id}
     selected={selected === line.id} onSelect={() => setSelected(line.id)} onWait={onWait} />;
   return <article ref={menuRoot} id={`tl-task-${task.id}`}
-    className={`tl-card ${current ? 'tl-current' : ''} ${fade(task, now)} ${dragging ? 'tl-dragging' : ''} ${drop ? `tl-drop-${drop}` : ''}`} data-task-id={task.id}>
+    className={`tl-card ${abandoned ? 'tl-abandoned-task' : ''} ${current ? 'tl-current' : ''} ${fade(task, now)}
+      ${dragging ? 'tl-dragging' : ''} ${drop ? `tl-drop-${drop}` : ''}`} data-task-id={task.id}>
     {current && <span className="tl-now-label">刚才在做</span>}
     <header className="tl-card-header" onContextMenu={(event) => { event.preventDefault(); setMenu(true); }}>
       {!readonly && <IconButton icon="grip" compact className="tl-handle" onPointerDown={onDrag} title="拖动排序" label={`拖动排序 ${task.title}`} />}
@@ -36,7 +38,7 @@ export function TaskCard({ task, tasks, now, expanded, onToggle, current, mutate
           onDoubleClick={() => { if (clickTimer.current) clearTimeout(clickTimer.current); if (!readonly) setEditing(true); }}
           onKeyDown={(event) => { if (event.key === 'F2' && !readonly) { event.preventDefault(); setEditing(true); } }}>{task.title}</button>}</div>
       <div className="tl-stats">{todo.length > 0 && <span>待办 {checked}/{todo.length}</span>}{asks > 0 && <span className="tl-question-stat">疑问 {asks}</span>}</div>
-      <span className="tl-age">{readonly ? '已完成' : age(task.touchedAt, now)}</span>
+      <span className="tl-age">{abandoned ? '已放弃' : readonly ? '已完成' : age(task.touchedAt, now)}</span>
       <IconButton icon="more" compact label={`任务菜单 ${task.title}`} aria-expanded={menu} onClick={() => setMenu(!menu)} />
       <IconButton icon="chevronRight" compact className={expanded ? 'is-expanded' : ''} label={`${expanded ? '收起' : '展开'} ${task.title}`}
         aria-expanded={expanded} onClick={onToggle} />
@@ -45,13 +47,14 @@ export function TaskCard({ task, tasks, now, expanded, onToggle, current, mutate
       {!readonly && <>
         <button className="tl-text-button" onClick={() => { onWait(); setMenu(false); }}>编辑在等谁</button>
         <button className="tl-text-button" onClick={() => { onComplete(); setMenu(false); }}>完成任务</button>
+        <button className="tl-text-button tl-danger" onClick={() => { void mutate({ type: 'abandonTask', taskId: task.id }); setMenu(false); }}>放弃任务</button>
       </>}
       {readonly && <button className="tl-text-button" onClick={() => void mutate({ type: 'restore', taskId: task.id })}>恢复任务</button>}
       <button className="tl-text-button tl-danger" onClick={() => void mutate({ type: 'delete', taskId: task.id })}>删除任务</button>
     </div>}
     {!expanded && <button className="tl-summary" onClick={onToggle}>{summary(task, now)}</button>}
     {expanded && <div className="tl-card-body">
-      {readonly && <p className="tl-readonly">归档于 {shortDate(task.doneAt!)} · 内容只读</p>}
+      {readonly && <p className="tl-readonly">{abandoned ? '已放弃' : `已完成于 ${shortDate(task.doneAt!)}`} · 内容只读</p>}
       {(all ? task.lines.map((line) => ({ type: 'line' as const, line })) : compress(task)).map((block, index) => {
         if (block.type === 'line') return lineView(block.line);
         const key = `${block.id}-${index}`; const open = folds.has(key) || block.lines.some((line) => line.id === locateLine);

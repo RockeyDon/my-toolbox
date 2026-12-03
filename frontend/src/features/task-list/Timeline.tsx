@@ -3,6 +3,7 @@ import { IconButton } from '../../components/IconButton';
 import { useState } from 'react';
 import { addDays, dayNumber, shortDate, weekStart } from './dates';
 import { partition, timeline, activity, recentTask } from './selectors';
+import { ABANDONED_AT } from './constants';
 import type { Kind, Task } from './types';
 function ActivityIcon({ kind, closed }: { kind: Kind; closed: boolean }) {
   return <Icon name={closed ? 'check' : kind} size={12} />;
@@ -37,11 +38,11 @@ export function Timeline({ tasks, now, locate, offset, onOffset }: {
         const buckets = timeline(task, start, count, weekly);
         const allDays = [...new Set(task.lines.flatMap(activity).map(dayNumber))].sort((a, b) => a - b);
         const times = task.lines.flatMap(activity).sort(); const last = times.at(-1) ?? task.createdAt;
-        const state = task.status === 'done' ? 'done' : groups.sunk.includes(task) ? 'sunk' : task.id === current ? 'current' : '';
+        const state = task.status !== 'active' ? 'done' : groups.sunk.includes(task) ? 'sunk' : task.id === current ? 'current' : '';
         const base = segment(task.createdAt, task.doneAt ?? now); const today = position(now);
         return <div className={`tl-timeline-row ${state}`} key={task.id}>
           <button className="tl-timeline-name" onClick={() => locate(task.id, null)}><strong>{task.title}</strong>
-            <small>{task.status === 'done' ? '已完成 · ' : state === 'sunk' ? '沉底 · ' : state === 'current' ? '刚才在做 · ' : ''}
+            <small>{task.status !== 'active' ? '已完成 · ' : state === 'sunk' ? '沉底 · ' : state === 'current' ? '刚才在做 · ' : ''}
               {shortDate(last)} 最近动过</small></button>
           <div className="tl-timeline-track" style={{ gridTemplateColumns: `repeat(${count}, minmax(48px, 1fr))` }}>
             {base && <span className="tl-track tl-track-idle" style={base} />}
@@ -62,7 +63,8 @@ export function Timeline({ tasks, now, locate, offset, onOffset }: {
             const from = dayNumber(bucket.start); const until = dayNumber(bucket.end);
             const latest = bucket.lines.find((line) => activity(line).includes(bucket.latest));
             const finished = !!task.doneAt && dayNumber(task.doneAt) >= from && dayNumber(task.doneAt) < until;
-            const closed = finished || !!(latest?.checkedAt && dayNumber(latest.checkedAt) >= from && dayNumber(latest.checkedAt) < until)
+            const checkedAt = latest?.checkedAt === ABANDONED_AT ? null : latest?.checkedAt;
+            const closed = finished || !!(checkedAt && dayNumber(checkedAt) >= from && dayNumber(checkedAt) < until)
               || !!(latest?.answeredAt && dayNumber(latest.answeredAt) >= from && dayNumber(latest.answeredAt) < until);
             return <div key={bucket.start.toISOString()} className={`tl-timeline-cell ${!weekly && [0, 6].includes(bucket.start.getDay()) ? 'weekend' : ''}`}
               onMouseEnter={() => setHover({ task, index })} onMouseLeave={() => setHover(null)}>
@@ -73,7 +75,8 @@ export function Timeline({ tasks, now, locate, offset, onOffset }: {
               </button>}
               {hover?.task.id === task.id && hover.index === index && bucket.count > 0 && <div className="tl-timeline-tip"><strong>{task.title} · {shortDate(bucket.start)}</strong>
                 {bucket.lines.map((line) => <p key={line.id}>{line.text}
-                  {line.kind === 'todo' && line.checkedAt && dayNumber(line.checkedAt) >= from && dayNumber(line.checkedAt) < until ? ' · 已勾选' : ''}
+                  {line.kind === 'todo' && line.checkedAt && line.checkedAt !== ABANDONED_AT
+                    && dayNumber(line.checkedAt) >= from && dayNumber(line.checkedAt) < until ? ' · 已勾选' : ''}
                   {line.kind === 'ask' && line.answeredAt && dayNumber(line.answeredAt) >= from && dayNumber(line.answeredAt) < until ? ` → ${line.answer}` : ''}</p>)}</div>}
             </div>;
           })}</div></div>;
